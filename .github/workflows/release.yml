@@ -1,0 +1,37 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & Publish macOS Release
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify tests pass
+        run: ./run_tests.sh
+
+      - name: Build release app bundle
+        run: ./bundle_app.sh
+
+      - name: Package .dmg, .zip & SHA256SUMS
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          ./package_release.sh "${VERSION}"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            ~/Developer/Builds/CrazyPainter/dist/*.dmg
+            ~/Developer/Builds/CrazyPainter/dist/*.zip
+            ~/Developer/Builds/CrazyPainter/dist/SHA256SUMS-*.txt

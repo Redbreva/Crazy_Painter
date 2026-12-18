@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build, Test & Determinism Trace (macOS)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run unit tests
+        run: ./run_tests.sh
+
+      - name: Build release app bundle
+        run: ./bundle_app.sh
+
+      - name: Verify deterministic 60 Hz simulation trace
+        run: |
+          BIN="$HOME/Developer/Builds/CrazyPainter/Crazy Painter.app/Contents/MacOS/CrazyPainterApp"
+          "$BIN" --trace
+          "$BIN" --trace | grep -q "TRACE OK"

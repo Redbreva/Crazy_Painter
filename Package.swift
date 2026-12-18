@@ -1,0 +1,36 @@
+// swift-tools-version: 5.10
+import PackageDescription
+
+let package = Package(
+    name: "CrazyPainter",
+    platforms: [
+        .macOS(.v14)
+    ],
+    products: [
+        .library(name: "CrazyPainterCore", targets: ["CrazyPainterCore"]),
+        .executable(name: "CrazyPainterApp", targets: ["CrazyPainterApp"])
+    ],
+    targets: [
+        .target(
+            name: "CrazyPainterCore",
+            path: "Sources/CrazyPainterCore"
+        ),
+        .executableTarget(
+            name: "CrazyPainterApp",
+            dependencies: ["CrazyPainterCore"],
+            path: "Sources/CrazyPainterApp",
+            linkerSettings: [
+                .linkedFramework("AppKit"),
+                .linkedFramework("SpriteKit"),
+                .linkedFramework("AVFoundation"),
+                .linkedFramework("GameController"),
+                .linkedFramework("CoreGraphics")
+            ]
+        ),
+        .testTarget(
+            name: "CrazyPainterCoreTests",
+            dependencies: ["CrazyPainterCore"],
+            path: "Tests/CrazyPainterCoreTests"
+        )
+    ]
+)
