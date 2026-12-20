@@ -1,4 +1,5 @@
 import AppKit
+import BBCController
 import CrazyPainterCore
 import SpriteKit
 
@@ -26,6 +27,8 @@ public final class CrazyPainterScene: SKScene {
     private let bottomHudNode = SKNode()
     private let playfieldNode = SKNode()
     private let pageLayer = SKNode()
+    private let lowBatteryBannerNode = SKNode()
+    private let lowBatteryLabel = SKLabelNode(fontNamed: "Menlo-Bold")
 
     private var activePage: InfoPage?
     private var lastUpdateTime: TimeInterval?
@@ -90,8 +93,31 @@ public final class CrazyPainterScene: SKScene {
         stripNode.zPosition = 50
         addChild(stripNode)
 
+        setupLowBatteryBanner()
+
         rebuildBoardGeometryIfNeeded(force: true)
         refreshFunctionStrip()
+    }
+
+    private func setupLowBatteryBanner() {
+        lowBatteryBannerNode.removeAllChildren()
+        let bg = SKShapeNode(rectOf: CGSize(width: 390, height: 32), cornerRadius: 6)
+        bg.fillColor = NSColor(calibratedRed: 0.24, green: 0.09, blue: 0.03, alpha: 0.94)
+        bg.strokeColor = BBCPalette.yellow
+        bg.lineWidth = 2
+        lowBatteryBannerNode.addChild(bg)
+
+        lowBatteryLabel.fontSize = 14
+        lowBatteryLabel.fontColor = BBCPalette.yellow
+        lowBatteryLabel.verticalAlignmentMode = .center
+        lowBatteryLabel.horizontalAlignmentMode = .center
+        lowBatteryLabel.zPosition = 1
+        lowBatteryBannerNode.addChild(lowBatteryLabel)
+
+        lowBatteryBannerNode.position = CGPoint(x: 512, y: 744)
+        lowBatteryBannerNode.zPosition = 45
+        lowBatteryBannerNode.isHidden = true
+        addChild(lowBatteryBannerNode)
     }
 
     private func setupStaticHUD() {
@@ -203,6 +229,7 @@ public final class CrazyPainterScene: SKScene {
                 activePage = nil
                 refreshFunctionStrip()
             } else {
+                inputManager.controllerSession.clearPauseBanner()
                 engine.togglePause()
                 refreshFunctionStrip()
             }
@@ -223,6 +250,7 @@ public final class CrazyPainterScene: SKScene {
 
         if case .title = engine.screen {
             if !event.isARepeat && (event.keyCode == 49 || event.keyCode == 36) {
+                inputManager.controllerSession.clearPauseBanner()
                 engine.startNewGame()
                 refreshFunctionStrip()
                 return
@@ -282,6 +310,7 @@ public final class CrazyPainterScene: SKScene {
         switch f {
         case 1: // PLAY / RESUME
             activePage = nil
+            inputManager.controllerSession.clearPauseBanner()
             if case .title = engine.screen {
                 engine.startNewGame()
             } else if engine.isPaused {
@@ -290,6 +319,7 @@ public final class CrazyPainterScene: SKScene {
         case 2: // PAUSE
             if case .title = engine.screen { break }
             activePage = nil
+            if engine.isPaused { inputManager.controllerSession.clearPauseBanner() }
             engine.togglePause()
         case 3: // SOUND
             soundEngine.sfxEnabled.toggle()
@@ -301,15 +331,21 @@ public final class CrazyPainterScene: SKScene {
             togglePage(.controls)
         case 7: // RULES
             togglePage(.rules)
-        case 8: // INPUT (Keys+Pad / Keys)
-            inputManager.controlMode.toggle()
+        case 8: // CONTROL (KEYS / JOYSTICK)
+            let isTitle: Bool
+            if case .title = engine.screen { isTitle = true } else { isTitle = false }
+            if (isTitle || engine.isPaused) && inputManager.controllerSession.canToggleF8 {
+                inputManager.controllerSession.cycleMode()
+            }
         case 9: // RESTART
             activePage = nil
+            inputManager.controllerSession.clearPauseBanner()
             engine.restartGame()
         case 10: // FULL SCREEN
             onToggleFullScreen?()
-        case 11: // TITLE
+        case 11: // END GAME / TITLE
             activePage = nil
+            inputManager.controllerSession.clearPauseBanner()
             engine.returnToTitle()
         case 12: // DISPLAY MODE (locked to BBC Micro Classic in v0.5)
             break
@@ -341,6 +377,27 @@ public final class CrazyPainterScene: SKScene {
         }
         lastUpdateTime = currentTime
         blinkClock += rawDt
+
+        let isTitle: Bool
+        if case .title = engine.screen { isTitle = true } else { isTitle = false }
+        let isEntry: Bool
+        if case .highScoreEntry = engine.screen { isEntry = true } else { isEntry = false }
+        let isActivePlaying = !isTitle && !isEntry && !engine.isPaused && activePage == nil
+        let ctrlTick = inputManager.controllerSession.tick(
+            dt: rawDt,
+            isPlaying: isActivePlaying,
+            isPaused: engine.isPaused,
+            allowBatteryPopup: !isEntry
+        )
+        if ctrlTick.shouldAutoPause {
+            engine.setPaused(true)
+        }
+        if inputManager.controllerSession.showLowBatteryBanner {
+            lowBatteryLabel.text = "CONTROLLER BATTERY LOW: \(inputManager.controllerSession.lowBatteryToastPercent)%"
+            lowBatteryBannerNode.isHidden = false
+        } else {
+            lowBatteryBannerNode.isHidden = true
+        }
 
         if activePage == nil {
             accumulator += rawDt
@@ -974,7 +1031,8 @@ public final class CrazyPainterScene: SKScene {
                 ("  SPACE           JUMP / DROP IN BONUS", BBCPalette.white),
                 ("  GAMEPAD         D-PAD / STICK + A/B/X/Y", BBCPalette.white),
                 ("", BBCPalette.white),
-                ("F8 INPUT MODE NOW: \(inputManager.controlMode.label)  (F6/ESC TO CLOSE)", BBCPalette.cyan)
+                ("F8 CONTROL NOW: \(inputManager.controllerSession.statusText(showNoController: true))", BBCPalette.cyan),
+                ("(F6/ESC TO CLOSE)", BBCPalette.white)
             ]
 
         case .rules:
@@ -1042,7 +1100,8 @@ public final class CrazyPainterScene: SKScene {
 
     private func renderPausedOverlay() {
         pageLayer.removeAllChildren()
-        let box = SKShapeNode(rectOf: CGSize(width: 340, height: 110), cornerRadius: 6)
+        let cs = inputManager.controllerSession
+        let box = SKShapeNode(rectOf: CGSize(width: 520, height: 196), cornerRadius: 6)
         box.fillColor = BBCPalette.black
         box.strokeColor = BBCPalette.cyan
         box.lineWidth = 3
@@ -1054,17 +1113,42 @@ public final class CrazyPainterScene: SKScene {
         lbl.text = "PAUSED"
         lbl.fontSize = 34
         lbl.fontColor = BBCPalette.yellow
-        lbl.position = CGPoint(x: 512, y: 412)
+        lbl.position = CGPoint(x: 512, y: 454)
         lbl.zPosition = 3
         pageLayer.addChild(lbl)
 
         let sub = SKLabelNode(fontNamed: "Menlo-Bold")
-        sub.text = "PRESS F1 OR F2 TO RESUME"
+        switch cs.pauseBanner {
+        case .disconnected:
+            sub.text = "CONTROLLER DISCONNECTED - RECONNECT OR PRESS F1"
+            sub.fontColor = BBCPalette.red
+        case .reconnected:
+            sub.text = "CONTROLLER RECONNECTED - PRESS F1 OR F2"
+            sub.fontColor = BBCPalette.green
+        case .none:
+            sub.text = "PRESS F1 OR F2 TO RESUME"
+            sub.fontColor = BBCPalette.white
+        }
         sub.fontSize = 15
-        sub.fontColor = BBCPalette.white
-        sub.position = CGPoint(x: 512, y: 376)
+        sub.position = CGPoint(x: 512, y: 414)
         sub.zPosition = 3
         pageLayer.addChild(sub)
+
+        let endLbl = SKLabelNode(fontNamed: "Menlo-Bold")
+        endLbl.text = "F11 TO END GAME (RETURN TO TITLE)"
+        endLbl.fontSize = 14
+        endLbl.fontColor = BBCPalette.yellow
+        endLbl.position = CGPoint(x: 512, y: 378)
+        endLbl.zPosition = 3
+        pageLayer.addChild(endLbl)
+
+        let statusLbl = SKLabelNode(fontNamed: "Menlo-Bold")
+        statusLbl.text = "F8: \(cs.statusText(showNoController: false))"
+        statusLbl.fontSize = 14
+        statusLbl.fontColor = BBCPalette.cyan
+        statusLbl.position = CGPoint(x: 512, y: 344)
+        statusLbl.zPosition = 3
+        pageLayer.addChild(statusLbl)
     }
 
     private func renderCenterBanner(_ text: String, color: NSColor) {
@@ -1180,9 +1264,11 @@ public final class CrazyPainterScene: SKScene {
             ),
             StripKey(
                 label: "F8",
-                title: "INPUT",
-                status: inputManager.controlMode.label,
-                state: inputManager.controlMode == .keysAndGamepad ? .on : .normal
+                title: "CONTROL",
+                status: inputManager.controllerSession.mode.title,
+                state: ((isTitle || engine.isPaused) && inputManager.controllerSession.canToggleF8)
+                    ? (inputManager.controllerSession.f8IsHighlighted ? .on : .normal)
+                    : .dim
             ),
             StripKey(
                 label: "F9",
@@ -1196,7 +1282,8 @@ public final class CrazyPainterScene: SKScene {
             ),
             StripKey(
                 label: "F11",
-                title: "TITLE",
+                title: isTitle ? "TITLE" : "END GAME",
+                status: isTitle ? "" : "TITLE",
                 state: isTitle ? .dim : .normal
             ),
             StripKey(

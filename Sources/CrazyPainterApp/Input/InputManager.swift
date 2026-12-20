@@ -1,32 +1,18 @@
 import AppKit
+import BBCController
 import CrazyPainterCore
 import GameController
 
-public enum ControlMode: String, CaseIterable {
-    case keysAndGamepad
-    case keysOnly
-
-    public var label: String {
-        switch self {
-        case .keysAndGamepad: return "KEYS+PAD"
-        case .keysOnly: return "KEYS"
-        }
-    }
-
-    public mutating func toggle() {
-        self = (self == .keysAndGamepad) ? .keysOnly : .keysAndGamepad
-    }
-}
+public typealias ControlMode = BBCControlMode
 
 /// Handles BBC Micro keyboard controls (Z/X/*/?, Shift/Return), Arrow/WASD/Space, F1-F12, and GameController input.
 public final class InputManager {
-    private static let modeDefaultsKey = "CrazyPainter.ControlMode"
+    public let controllerMonitor = BBCControllerMonitor()
+    public let controllerSession: BBCControllerSession
 
-    public var controlMode: ControlMode {
-        didSet {
-            UserDefaults.standard.set(controlMode.rawValue, forKey: Self.modeDefaultsKey)
-        }
-    }
+    public var controlMode: ControlMode { controllerSession.mode }
+    public var hasController: Bool { controllerMonitor.hasController }
+    public var controllerBattery: BBCControllerBattery? { controllerMonitor.battery }
 
     private var directionOrder: [Direction] = []
     private var pressedDirectionQueue: [Direction] = []
@@ -41,19 +27,11 @@ public final class InputManager {
     private var prevGamepadDir: Direction?
 
     public init() {
-        if let raw = UserDefaults.standard.string(forKey: Self.modeDefaultsKey),
-           let saved = ControlMode(rawValue: raw) {
-            self.controlMode = saved
-        } else {
-            self.controlMode = .keysAndGamepad
-        }
-
-        NotificationCenter.default.addObserver(
-            forName: .GCControllerDidConnect,
-            object: nil,
-            queue: .main
-        ) { _ in }
-        GCController.startWirelessControllerDiscovery(completionHandler: nil)
+        self.controllerSession = BBCControllerSession(
+            monitor: controllerMonitor,
+            allowedModes: [.keys, .joystick],
+            defaultsKey: "CrazyPainter.controlMode"
+        )
     }
 
     public func resetTransientState() {
@@ -124,7 +102,7 @@ public final class InputManager {
         var jump = jumpQueued
         jumpQueued = false
 
-        if controlMode == .keysAndGamepad, let pad = activeGamepad() {
+        if controllerSession.isJoystickActive, let pad = activeGamepad() {
             let gpDir = readGamepadDirection(pad)
             if gpDir != prevGamepadDir {
                 if let dir = gpDir {
@@ -153,7 +131,8 @@ public final class InputManager {
     }
 
     private func activeGamepad() -> GCExtendedGamepad? {
-        GCController.controllers().first(where: { $0.extendedGamepad != nil })?.extendedGamepad
+        controllerMonitor.refreshController()
+        return controllerMonitor.extendedGamepad
     }
 
     private func readGamepadDirection(_ pad: GCExtendedGamepad) -> Direction? {
