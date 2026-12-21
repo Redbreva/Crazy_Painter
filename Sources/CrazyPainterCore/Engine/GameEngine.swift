@@ -570,4 +570,92 @@ public final class GameEngine: @unchecked Sendable {
         let painted = engine.board.edges.filter { $0.paintState == .painted }.count
         return "TRACE OK ticks=\(ticks) score=\(engine.score) lives=\(engine.lives) painted=\(painted) pos=(\(Int(pos.x)),\(Int(pos.y)))"
     }
+
+    // MARK: - Snapshot Helpers (used by CLI --snapshot)
+
+    /// Deterministically prepares a rich mid-action stage board for automated screenshots.
+    public func prepareSnapshotStage(stageKind: StageKind, loop: Int = 1) {
+        score = stageKind == .stage1Monkey ? 1480 : 3260
+        lives = 3
+        loopNumber = loop
+        isPaused = false
+        popups.removeAll()
+        pendingEvents.removeAll()
+        setupBoard(stageKind: stageKind, loop: loop, resetJumpCharges: true)
+        screen = .playing
+
+        // Fill a few representative cells & clear their boundary beads so gameplay looks lively
+        let filledIndices = stageKind == .stage1Monkey
+            ? [0, 1, 5]
+            : [0, 2, 6]
+        for idx in filledIndices where idx < board.cells.count {
+            board.cells[idx].isFilled = true
+            for eid in board.cells[idx].boundaryEdges {
+                board.edges[eid.rawValue].paintState = .painted
+                for j in board.edges[eid.rawValue].dots.indices {
+                    board.edges[eid.rawValue].dots[j].isCollected = true
+                }
+                board.nodes[board.edges[eid.rawValue].nodeA.rawValue].hasDot = false
+                board.nodes[board.edges[eid.rawValue].nodeB.rawValue].hasDot = false
+            }
+        }
+
+        if stageKind == .stage2Roller {
+            let committedIdx = min(4, board.cells.count - 1)
+            let cid = board.cells[committedIdx].id
+            stageRules.setCommittedForSnapshot([cid])
+            if let firstEdge = board.cells[committedIdx].boundaryEdges.first {
+                for j in board.edges[firstEdge.rawValue].dots.indices {
+                    board.edges[firstEdge.rawValue].dots[j].isCollected = true
+                }
+            }
+            player.rail = board.initialPosition(fromGridX: 4, gridY: 4, direction: .left)
+            player.direction = .left
+            player.isMoving = true
+            player.animPhase = 0.0
+            player.spawnInvulnTimer = 0
+            addPopup("+400", at: board.cell(board.cells[2].id).bounds.center, urgent: false)
+        } else {
+            player.rail = board.initialPosition(fromGridX: 4, gridY: 4, direction: .right)
+            player.direction = .right
+            player.isMoving = true
+            player.animPhase = 1.0
+            player.spawnInvulnTimer = 0
+            addPopup("+150", at: board.cell(board.cells[0].id).bounds.center, urgent: false)
+        }
+
+        // Spread enemies across valid staggered-board intersections (variant 0)
+        let poses: [(Int, Int, Direction)] = [
+            (6, 10, .left),
+            (8, 6, .down),
+            (2, 9, .right),
+            (10, 9, .down)
+        ]
+        for i in enemies.indices {
+            let p = poses[i % poses.count]
+            enemies[i].rail = board.initialPosition(fromGridX: p.0, gridY: p.1, direction: p.2)
+            enemies[i].direction = p.2
+            enemies[i].animPhase = Double(i % 2)
+        }
+    }
+
+    /// Deterministically prepares the Amidakuji Bonus Stage mid-drop with a visible golden trail.
+    public func prepareSnapshotBonusStage() {
+        score = 2640
+        lives = 3
+        loopNumber = 1
+        currentStageKind = .stage1Monkey
+        isPaused = false
+        popups.removeAll()
+        pendingEvents.removeAll()
+        var bonusRng = SeededRNG(seed: 0xB0415_2027)
+        let ladder = AmidakujiLadder.generate(rng: &bonusRng, rungCount: 10)
+        var bonus = BonusStageState(ladder: ladder)
+        bonus.paceLane = Double(ladder.bananaLane)
+        _ = bonus.triggerDrop()
+        if case .dropping(_, let waypoints, let endLane) = bonus.phase {
+            bonus.phase = .dropping(progress: 0.62, waypoints: waypoints, endLane: endLane)
+        }
+        screen = .bonusStage(bonus)
+    }
 }

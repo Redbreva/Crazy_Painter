@@ -49,6 +49,10 @@ public struct StageRuleEngine: Sendable {
         self = StageRuleEngine(stageKind: newStage)
     }
 
+    public mutating func setCommittedForSnapshot(_ cells: Set<CellID>) {
+        committedCandidates = cells
+    }
+
     /// Processes all rail segments traversed during one simulation step.
     public mutating func applyTraversal(segments: [TraversalSegment], on board: inout BoardGraph) -> PaintStepResult {
         var result = PaintStepResult()

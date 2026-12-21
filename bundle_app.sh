@@ -20,8 +20,8 @@ if [[ ! -x "$BIN_PATH" ]]; then
 fi
 
 APP_NAME="Crazy Painter.app"
-VERSION="0.5.0"
-BUILD_NUM="1"
+VERSION="1.0.0"
+BUILD_NUM="2"
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/cp_bundle.XXXXXX")"
 APP="$WORK/$APP_NAME"
@@ -35,10 +35,13 @@ if [[ -d "assets/sprites" ]]; then
     ditto --norsrc --noextattr "assets/sprites" "$APP/Contents/Resources/sprites"
     rm -f "$APP/Contents/Resources/sprites/classic/Monkey.png" \
           "$APP/Contents/Resources/sprites/classic/Native_Set.png" \
+          "$APP/Contents/Resources/sprites/Monkey_Hi.png" \
           "$APP/Contents/Resources/sprites/Native_Set_Hi.png"
 fi
 
-if [[ ! -f "assets/AppIcon.png" || "Sources/CrazyPainterApp/UI/AppIconGenerator.swift" -nt "assets/AppIcon.png" || "Sources/CrazyPainterApp/Art/ClassicSpriteAtlas.swift" -nt "assets/AppIcon.png" || ( -f "assets/sprites/classic/monkey_front_1.png" && "assets/sprites/classic/monkey_front_1.png" -nt "assets/AppIcon.png" ) ]]; then
+if [[ -f "assets/AppIcon_artwork.png" && "assets/AppIcon_artwork.png" -nt "assets/AppIcon.png" ]]; then
+    swift "$HOME/Developer/BBCGameKit/Tools/reframe_icon.swift" "assets/AppIcon_artwork.png" "assets/AppIcon.png"
+elif [[ ! -f "assets/AppIcon.png" || "Sources/CrazyPainterApp/UI/AppIconGenerator.swift" -nt "assets/AppIcon.png" || ( -f "assets/sprites/hires/monkey_front_1.png" && "assets/sprites/hires/monkey_front_1.png" -nt "assets/AppIcon.png" ) ]]; then
     "$BIN_PATH" --icon "assets/AppIcon.png"
 fi
 
@@ -82,7 +85,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSHumanReadableCopyright</key>
-    <string>Clean-room BBC Micro style arcade remake.</string>
+    <string>BBC Micro classic arcade remake with 2027 Hi-Res &amp; Classic modes.</string>
     <key>GCSupportedGameControllers</key>
     <array>
         <dict>

@@ -5,7 +5,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")"
-VERSION="${1:-0.5}"
+VERSION="${1:-1.0}"
 NAME="CrazyPainter-v${VERSION}-macOS-arm64"
 BUILD_DIR="${CRAZY_PAINTER_BUILD_DIR:-$HOME/Developer/Builds/CrazyPainter}"
 DIST="$BUILD_DIR/dist"
@@ -20,6 +20,9 @@ STAGE="$(mktemp -d)"
 mkdir -p "$STAGE/$NAME"
 ditto --norsrc --noextattr "$APP" "$STAGE/$NAME/Crazy Painter.app"
 cp "README.md" "$STAGE/$NAME/"
+if [[ -f "CrazyPainter_UserGuide.pdf" ]]; then
+    cp "CrazyPainter_UserGuide.pdf" "$STAGE/$NAME/"
+fi
 (cd "$STAGE" && ditto -c -k --norsrc --noextattr --keepParent "$NAME" "$DIST/${NAME}.zip")
 ln -s /Applications "$STAGE/$NAME/Applications"
 hdiutil create -volname "Crazy Painter ${VERSION}" -srcfolder "$STAGE/$NAME" -ov -format UDZO -fs HFS+ "$DIST/${NAME}.dmg" >/dev/null

@@ -1,8 +1,90 @@
 import AppKit
 import CrazyPainterCore
+import ImageIO
 import SpriteKit
+import UniformTypeIdentifiers
 
-// MARK: - CLI Headless Modes (--trace / --icon / --export-sprites)
+// MARK: - CLI Headless Modes (--trace / --icon / --snapshot / --export-sprites)
+
+private func writeSceneSnapshot(view: SKView, scene: CrazyPainterScene, to url: URL) throws {
+    guard let tex = view.texture(from: scene) else {
+        throw NSError(domain: "Snapshot", code: 1, userInfo: [NSLocalizedDescriptionKey: "view.texture(from:) returned nil"])
+    }
+    let cgImage = tex.cgImage()
+    guard let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else {
+        throw NSError(domain: "Snapshot", code: 2)
+    }
+    CGImageDestinationAddImage(dest, cgImage, nil)
+    if !CGImageDestinationFinalize(dest) {
+        throw NSError(domain: "Snapshot", code: 3)
+    }
+    print("Wrote snapshot \(url.lastPathComponent) (\(cgImage.width)x\(cgImage.height))")
+}
+
+private func runSnapshots(outputDir: String) throws {
+    let dirURL = URL(fileURLWithPath: outputDir, isDirectory: true)
+    try FileManager.default.createDirectory(at: dirURL, withIntermediateDirectories: true)
+
+    MainActor.assumeIsolated {
+        let app = NSApplication.shared
+        app.setActivationPolicy(.prohibited)
+
+        let engine = GameEngine(highScoreStore: HighScoreStore(fileURL: nil), seed: 0xC4A279A1)
+        let soundEngine = SoundEngine()
+        let inputManager = InputManager()
+        inputManager.controllerSession.selectMode(.keys)
+
+        let frame = NSRect(x: 0, y: 0, width: 1024, height: 832)
+        let skView = SKView(frame: frame)
+        let scene = CrazyPainterScene(engine: engine, soundEngine: soundEngine, inputManager: inputManager)
+        skView.presentScene(scene)
+
+        func snap(_ filename: String) {
+            scene.renderForSnapshot()
+            do {
+                try writeSceneSnapshot(view: skView, scene: scene, to: dirURL.appendingPathComponent(filename))
+            } catch {
+                fputs("Failed snapshot \(filename): \(error)\n", stderr)
+                exit(1)
+            }
+        }
+
+        // 1. Hi-Res Title
+        scene.showInfoPageForSnapshot(nil)
+        scene.setHiResMode(true, persist: false)
+        engine.returnToTitle()
+        snap("01_title_hires.png")
+
+        // 2. Hi-Res Stage 1
+        engine.prepareSnapshotStage(stageKind: .stage1Monkey, loop: 1)
+        snap("02_stage1_hires.png")
+
+        // 3. Hi-Res Stage 2
+        engine.prepareSnapshotStage(stageKind: .stage2Roller, loop: 1)
+        snap("03_stage2_hires.png")
+
+        // 4. Hi-Res Amidakuji Bonus Stage
+        engine.prepareSnapshotBonusStage()
+        snap("04_bonus_hires.png")
+
+        // 5. BBC Micro Classic Mode (Stage 1)
+        scene.setHiResMode(false, persist: false)
+        engine.prepareSnapshotStage(stageKind: .stage1Monkey, loop: 1)
+        snap("05_bbc_classic.png")
+
+        // 6. Controls page (F6)
+        scene.setHiResMode(true, persist: false)
+        engine.returnToTitle()
+        scene.showInfoPageForSnapshot(.controls)
+        snap("06_controls.png")
+
+        // 7. Paused overlay (F2 / F11 END GAME)
+        scene.showInfoPageForSnapshot(nil)
+        engine.prepareSnapshotStage(stageKind: .stage1Monkey, loop: 1)
+        engine.setPaused(true)
+        snap("07_paused.png")
+    }
+}
 
 private func handleCLIArguments() -> Bool {
     let args = CommandLine.arguments
@@ -17,6 +99,16 @@ private func handleCLIArguments() -> Bool {
             return true
         } catch {
             fputs("Failed to write icon: \(error)\n", stderr)
+            exit(1)
+        }
+    }
+    if let snapIdx = args.firstIndex(of: "--snapshot"), snapIdx + 1 < args.count {
+        let outDir = args[snapIdx + 1]
+        do {
+            try runSnapshots(outputDir: outDir)
+            return true
+        } catch {
+            fputs("Failed to write snapshots: \(error)\n", stderr)
             exit(1)
         }
     }
@@ -106,6 +198,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         )
         window.title = "Crazy Painter"
         window.backgroundColor = .black
+        window.acceptsMouseMovedEvents = true
         window.contentAspectRatio = initialSize
         window.contentMinSize = NSSize(width: 640, height: 520)
         window.center()
@@ -155,6 +248,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc private func menuToggleMusic() { scene.pressFunctionKey(4) }
     @objc private func menuToggleInputMode() { scene.pressFunctionKey(8) }
     @objc private func menuTitle() { scene.pressFunctionKey(11) }
+    @objc private func menuToggleHiRes() { scene.pressFunctionKey(12) }
     @objc private func menuFullScreen() { window.toggleFullScreen(nil) }
 
     private func buildMenuBar() {
@@ -173,33 +267,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let gameItem = NSMenuItem()
         mainMenu.addItem(gameItem)
         let gameMenu = NSMenu(title: "Game")
-        gameMenu.addItem(NSMenuItem(title: "Play / Resume", action: #selector(menuNewGame), keyEquivalent: "n"))
-        gameMenu.addItem(NSMenuItem(title: "Pause", action: #selector(menuPause), keyEquivalent: "p"))
-        gameMenu.addItem(NSMenuItem(title: "Restart", action: #selector(menuRestart), keyEquivalent: "r"))
+        gameMenu.addItem(NSMenuItem(title: "Play / Resume (F1)", action: #selector(menuNewGame), keyEquivalent: "n"))
+        gameMenu.addItem(NSMenuItem(title: "Pause / Resume (F2)", action: #selector(menuPause), keyEquivalent: "p"))
+        gameMenu.addItem(NSMenuItem(title: "Restart (F9)", action: #selector(menuRestart), keyEquivalent: "r"))
         gameMenu.addItem(NSMenuItem.separator())
-        gameMenu.addItem(NSMenuItem(title: "High Scores", action: #selector(menuHighScores), keyEquivalent: ""))
-        gameMenu.addItem(NSMenuItem(title: "Controls", action: #selector(menuControls), keyEquivalent: ""))
-        gameMenu.addItem(NSMenuItem(title: "Rules", action: #selector(menuRules), keyEquivalent: ""))
-        gameMenu.addItem(NSMenuItem(title: "Toggle Keys / Gamepad", action: #selector(menuToggleInputMode), keyEquivalent: ""))
-        gameMenu.addItem(NSMenuItem(title: "Return to Title", action: #selector(menuTitle), keyEquivalent: ""))
+        gameMenu.addItem(NSMenuItem(title: "High Scores (F5)", action: #selector(menuHighScores), keyEquivalent: ""))
+        gameMenu.addItem(NSMenuItem(title: "Controls (F6)", action: #selector(menuControls), keyEquivalent: ""))
+        gameMenu.addItem(NSMenuItem(title: "Rules (F7)", action: #selector(menuRules), keyEquivalent: ""))
+        gameMenu.addItem(NSMenuItem(title: "Toggle Keys / Joystick (F8)", action: #selector(menuToggleInputMode), keyEquivalent: ""))
+        gameMenu.addItem(NSMenuItem(title: "End Current Game (F11)", action: #selector(menuTitle), keyEquivalent: ""))
         gameItem.submenu = gameMenu
 
         // Audio menu
         let audioItem = NSMenuItem()
         mainMenu.addItem(audioItem)
         let audioMenu = NSMenu(title: "Audio")
-        audioMenu.addItem(NSMenuItem(title: "Toggle SFX", action: #selector(menuToggleSound), keyEquivalent: ""))
-        audioMenu.addItem(NSMenuItem(title: "Toggle Music", action: #selector(menuToggleMusic), keyEquivalent: ""))
+        audioMenu.addItem(NSMenuItem(title: "Toggle Sound FX (F3)", action: #selector(menuToggleSound), keyEquivalent: ""))
+        audioMenu.addItem(NSMenuItem(title: "Toggle Music (F4)", action: #selector(menuToggleMusic), keyEquivalent: ""))
         audioItem.submenu = audioMenu
 
         // View menu
         let viewItem = NSMenuItem()
         mainMenu.addItem(viewItem)
         let viewMenu = NSMenu(title: "View")
-        let classicItem = NSMenuItem(title: "BBC Micro Mode (v0.5)", action: nil, keyEquivalent: "")
-        classicItem.state = .on
-        viewMenu.addItem(classicItem)
-        viewMenu.addItem(NSMenuItem(title: "Toggle Full Screen", action: #selector(menuFullScreen), keyEquivalent: "f"))
+        viewMenu.addItem(NSMenuItem(title: "Toggle 2027 Hi-Res / BBC Mode (F12)", action: #selector(menuToggleHiRes), keyEquivalent: ""))
+        viewMenu.addItem(NSMenuItem(title: "Toggle Full Screen (F10)", action: #selector(menuFullScreen), keyEquivalent: "f"))
         viewItem.submenu = viewMenu
 
         NSApp.mainMenu = mainMenu
