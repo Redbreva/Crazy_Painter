@@ -1,6 +1,7 @@
+import BBCHighScores
 import Foundation
 
-public struct HighScoreEntry: Codable, Equatable, Sendable {
+public struct HighScoreEntry: BBCHighScoreRecord {
     public var initials: String
     public var score: Int
     public var loop: Int
@@ -17,8 +18,9 @@ public struct HighScoreEntry: Codable, Equatable, Sendable {
 /// Persistent 8-slot high score table backed by JSON in Application Support.
 public final class HighScoreStore: @unchecked Sendable {
     public static let maxSlots = 8
-    public private(set) var entries: [HighScoreEntry]
-    private let fileURL: URL?
+    private let store: BBCHighScoreStore<HighScoreEntry>
+
+    public var entries: [HighScoreEntry] { store.entries }
 
     public static let defaultEntries: [HighScoreEntry] = [
         HighScoreEntry(initials: "BBC", score: 8500, loop: 2, stage: 1),
@@ -32,75 +34,40 @@ public final class HighScoreStore: @unchecked Sendable {
     ]
 
     public init(fileURL: URL? = HighScoreStore.defaultStorageURL()) {
-        self.fileURL = fileURL
-        self.entries = HighScoreStore.defaultEntries
-        load()
+        self.store = BBCHighScoreStore(
+            fileURL: fileURL,
+            maxEntries: Self.maxSlots,
+            defaultHighest: 0,
+            seed: Self.defaultEntries,
+            sort: {
+                if $0.score != $1.score { return $0.score > $1.score }
+                return $0.loop > $1.loop
+            }
+        )
     }
 
     public static func defaultStorageURL() -> URL {
-        let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-            ?? URL(fileURLWithPath: NSTemporaryDirectory())
-        return appSupport
-            .appendingPathComponent("CrazyPainter", isDirectory: true)
-            .appendingPathComponent("highscores.json")
+        BBCHighScoreStore<HighScoreEntry>.defaultURL(appFolder: "CrazyPainter")
     }
 
     public var highestScore: Int {
-        entries.first?.score ?? 0
+        store.highest
     }
 
     public func qualifies(score: Int) -> Bool {
-        guard score > 0 else { return false }
-        if entries.count < Self.maxSlots {
-            return true
-        }
-        return score > (entries.last?.score ?? 0)
+        store.qualifies(score)
     }
 
     @discardableResult
     public func insert(initials: String, score: Int, loop: Int, stage: Int) -> Int? {
-        guard qualifies(score: score) else { return nil }
+        guard store.qualifies(score) else { return nil }
         let clean = initials
             .uppercased()
             .filter { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == " ") }
         let padded = String(clean.prefix(3)).padding(toLength: 3, withPad: "A", startingAt: 0)
-        let newEntry = HighScoreEntry(initials: padded, score: score, loop: loop, stage: stage)
-        entries.append(newEntry)
-        entries.sort {
-            if $0.score != $1.score { return $0.score > $1.score }
-            return $0.loop > $1.loop
-        }
-        if entries.count > Self.maxSlots {
-            entries = Array(entries.prefix(Self.maxSlots))
-        }
-        save()
-        return entries.firstIndex(of: newEntry)
+        return store.insert(HighScoreEntry(initials: padded, score: score, loop: loop, stage: stage))
     }
 
-    public func load() {
-        guard let url = fileURL, FileManager.default.fileExists(atPath: url.path) else { return }
-        do {
-            let data = try Data(contentsOf: url)
-            let decoded = try JSONDecoder().decode([HighScoreEntry].self, from: data)
-            if !decoded.isEmpty {
-                entries = Array(decoded.sorted { $0.score > $1.score }.prefix(Self.maxSlots))
-            }
-        } catch {
-            // Keep default table if file is unreadable or corrupt
-        }
-    }
-
-    public func save() {
-        guard let url = fileURL else { return }
-        do {
-            try FileManager.default.createDirectory(
-                at: url.deletingLastPathComponent(),
-                withIntermediateDirectories: true
-            )
-            let data = try JSONEncoder().encode(entries)
-            try data.write(to: url, options: .atomic)
-        } catch {
-            // Non-fatal in restricted environments
-        }
-    }
+    public func load() { store.reload() }
+    public func save() { store.save() }
 }

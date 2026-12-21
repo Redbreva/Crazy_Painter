@@ -11,11 +11,12 @@ let package = Package(
         .executable(name: "CrazyPainterApp", targets: ["CrazyPainterApp"])
     ],
     dependencies: [
-        .package(url: "https://github.com/Redbreva/BBCGameKit.git", from: "1.1.0"),
+        .package(url: "https://github.com/Redbreva/BBCGameKit.git", from: "1.1.1"),
     ],
     targets: [
         .target(
             name: "CrazyPainterCore",
+            dependencies: [.product(name: "BBCHighScores", package: "BBCGameKit")],
             path: "Sources/CrazyPainterCore"
         ),
         .executableTarget(
