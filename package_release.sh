@@ -5,13 +5,17 @@
 set -euo pipefail
 
 cd "$(dirname "$0")"
-VERSION="${1:-1.0}"
+VERSION="${1:-1.1}"
 NAME="CrazyPainter-v${VERSION}-macOS-arm64"
 BUILD_DIR="${CRAZY_PAINTER_BUILD_DIR:-$HOME/Developer/Builds/CrazyPainter}"
 DIST="$BUILD_DIR/dist"
 APP="$BUILD_DIR/Crazy Painter.app"
 
 ./bundle_app.sh
+# Rebuild the guide where the shared builder is installed; GitHub uses the PDF in the repository
+if [[ -f "$HOME/Developer/BBCGameKit/Tools/build_guide.py" ]]; then
+    python3 docs/guide/build_guide.py
+fi
 
 mkdir -p "$DIST"
 rm -f "$DIST/${NAME}.zip" "$DIST/${NAME}.dmg" "$DIST/SHA256SUMS-v${VERSION}.txt"

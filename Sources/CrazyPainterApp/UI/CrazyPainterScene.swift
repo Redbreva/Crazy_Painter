@@ -107,7 +107,7 @@ public final class CrazyPainterScene: SKScene {
         if UserDefaults.standard.object(forKey: Self.hiResDefaultsKey) != nil {
             self.hiResMode = UserDefaults.standard.bool(forKey: Self.hiResDefaultsKey)
         } else {
-            self.hiResMode = true
+            self.hiResMode = false   // Classic the first time the game is run
         }
         self.soundEngine.hiResAudio = self.hiResMode
         super.init(size: CGSize(width: Self.sceneWidth, height: Self.sceneHeight))

@@ -18,6 +18,12 @@ A clean-room native macOS remake of the classic BBC Micro arcade game **Crazy Pa
 
 ---
 
+## What's New in v1.1
+
+- **The game starts in the BBC Micro picture the first time** you play, in place of Hi-Res. After that it starts in whichever you last chose with `F12`, as before; a choice you have already saved is kept.
+
+The game is unchanged.
+
 ## Milestone Status
 
 | Milestone | Scope | Status |

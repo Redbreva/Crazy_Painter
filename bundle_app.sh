@@ -20,8 +20,8 @@ if [[ ! -x "$BIN_PATH" ]]; then
 fi
 
 APP_NAME="Crazy Painter.app"
-VERSION="1.0.0"
-BUILD_NUM="2"
+VERSION="1.1.0"
+BUILD_NUM="3"
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/cp_bundle.XXXXXX")"
 APP="$WORK/$APP_NAME"

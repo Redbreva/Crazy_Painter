@@ -1,6 +1,6 @@
 ---
 title: Crazy Painter
-subtitle: macOS Native Edition — Version 1.0
+subtitle: macOS Native Edition — Version 1.1
 cover: ../01_title_hires.png
 cover_alt: Crazy Painter 2027 Hi-Res Title Screen
 palette: 1B3A4B 2E6F6D E8F4F2
@@ -81,7 +81,7 @@ Play with modern arrow keys, `WASD`, the classic BBC Micro key layout, or any Du
 
 # Display, Audio & Saves
 
-- **Display Modes (F12):** Switch live between **2027 Hi-Res** (glossy painted tiles, glowing rails, shadows, and paint-burst effects) and **1983 BBC Micro MODE 2** (8-colour classic pixel art and flat primary fills). Your chosen mode is saved between launches.
+- **Display Modes (F12):** Switch live between **2027 Hi-Res** (glossy painted tiles, glowing rails, shadows, and paint-burst effects) and **1983 BBC Micro MODE 2** (8-colour classic pixel art and flat primary fills). The first time you play, the game starts in the BBC Micro picture; after that it starts in whichever you used last.
 - **Audio:** Warm stereo marimba, plucked upright bass, and soft percussion in Hi-Res (**F4** Music, **F3** SFX), or authentic retro chip tones in BBC mode.
 - **Saved Progress & High Scores:** Top 8 Hall of Fame saves automatically to `~/Library/Application Support/CrazyPainter/highscores.json`.
 
