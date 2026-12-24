@@ -11,7 +11,7 @@ let package = Package(
         .executable(name: "CrazyPainterApp", targets: ["CrazyPainterApp"])
     ],
     dependencies: [
-        .package(url: "https://github.com/Redbreva/BBCGameKit.git", from: "1.1.1"),
+        .package(url: "https://github.com/Redbreva/BBCGameKit.git", from: "1.4.0"),
     ],
     targets: [
         .target(
@@ -23,7 +23,9 @@ let package = Package(
             name: "CrazyPainterApp",
             dependencies: [
                 "CrazyPainterCore",
+                .product(name: "BBCAppShell", package: "BBCGameKit"),
                 .product(name: "BBCController", package: "BBCGameKit"),
+                .product(name: "BBCFrame", package: "BBCGameKit"),
                 .product(name: "BBCIconMask", package: "BBCGameKit"),
             ],
             path: "Sources/CrazyPainterApp",

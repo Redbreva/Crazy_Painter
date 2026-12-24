@@ -1,4 +1,5 @@
 import AppKit
+import BBCAppShell
 import CrazyPainterCore
 import ImageIO
 import SpriteKit
@@ -54,6 +55,14 @@ private func runSnapshots(outputDir: String) throws {
         scene.setHiResMode(true, persist: false)
         engine.returnToTitle()
         snap("01_title_hires.png")
+
+        // 8. BBC Title
+        scene.setHiResMode(false, persist: false)
+        snap("08_title_bbc.png")
+        scene.setHiResMode(true, persist: false)
+        scene.showInfoPageForSnapshot(.rules)
+        snap("09_rules.png")
+        scene.showInfoPageForSnapshot(nil)
 
         // 2. Hi-Res Stage 1
         engine.prepareSnapshotStage(stageKind: .stage1Monkey, loop: 1)
@@ -189,22 +198,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let inputManager = InputManager()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let initialSize = NSSize(width: 1024, height: 832)
-        window = NSWindow(
-            contentRect: NSRect(origin: .zero, size: initialSize),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable],
-            backing: .buffered,
-            defer: false
-        )
-        window.title = "Crazy Painter"
-        window.backgroundColor = .black
-        window.acceptsMouseMovedEvents = true
-        window.contentAspectRatio = initialSize
-        window.contentMinSize = NSSize(width: 640, height: 520)
-        window.center()
-        window.delegate = self
+        window = BBCAppShell.makeWindow(BBCWindowConfig(title: "Crazy Painter"), delegate: self)
 
-        skView = GameSKView(frame: NSRect(origin: .zero, size: initialSize))
+        skView = GameSKView(frame: NSRect(origin: .zero, size: window.contentLayoutRect.size))
         skView.ignoresSiblingOrder = true
         skView.preferredFramesPerSecond = 60
 

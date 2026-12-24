@@ -26,6 +26,10 @@ public final class SoundEngine: @unchecked Sendable {
     public var hiResAudio: Bool = true
     public var sfxVolume: Float = 0.65
     public var musicVolume: Float = 0.35
+    /// These bring the two displays' music to the same loudness on a Mac's own speakers, which play little of the
+    /// Hi-Res bass: square waves sound far louder than the soft Hi-Res notes.
+    private static let classicMusicGain = 0.50
+    private static let hiResMusicGain = 1.8
     public var mood: MusicMood = .silent
 
     private let engine = AVAudioEngine()
@@ -267,7 +271,7 @@ public final class SoundEngine: @unchecked Sendable {
         let playMusic = musicEnabled && curMood != .silent
         let playSfx = sfxEnabled
         let useHiRes = hiResAudio
-        let mVol = Double(musicVolume)
+        let mVol = Double(musicVolume) * (useHiRes ? Self.hiResMusicGain : Self.classicMusicGain)
         let sVol = Double(sfxVolume)
         if !pendingSfx.isEmpty {
             activeSfx.append(contentsOf: pendingSfx)
@@ -338,13 +342,13 @@ public final class SoundEngine: @unchecked Sendable {
                     let bassEnv = attack * exp(-p * 3.8)
                     phase0 += bassFreqCur * dt
                     if phase0 >= 1.0 { phase0 -= 1.0 }
-                    let bass = (sin(twoPi * phase0) + 0.22 * sin(twoPi * phase0 * 2.0) * exp(-p * 6.0)) * 0.24 * bassEnv
+                    let bass = (sin(twoPi * phase0) + 0.50 * sin(twoPi * phase0 * 2.0) * exp(-p * 3.0) + 0.30 * sin(twoPi * phase0 * 4.0) * exp(-p * 5.0)) * 0.19 * bassEnv
 
                     // Wooden marimba lead (fundamental + fast-decaying 4th harmonic)
                     let leadEnv = attack * exp(-p * 4.8)
                     phase1 += leadFreqCur * dt
                     if phase1 >= 1.0 { phase1 -= 1.0 }
-                    let lead = (sin(twoPi * phase1) + 0.28 * sin(twoPi * phase1 * 4.0) * exp(-p * 11.0)) * 0.14 * leadEnv
+                    let lead = (sin(twoPi * phase1) + 0.30 * sin(twoPi * phase1 * 2.0) * exp(-p * 3.0) + 0.28 * sin(twoPi * phase1 * 4.0) * exp(-p * 9.0)) * 0.27 * leadEnv
 
                     // Soft conga / shaker rhythm pulse
                     percEnv *= 0.9985

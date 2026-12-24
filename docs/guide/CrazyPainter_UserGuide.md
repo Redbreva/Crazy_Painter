@@ -1,6 +1,6 @@
 ---
 title: Crazy Painter
-subtitle: macOS Native Edition — Version 1.1
+subtitle: macOS Native Edition — Version 1.2
 cover: ../01_title_hires.png
 cover_alt: Crazy Painter 2027 Hi-Res Title Screen
 palette: 1B3A4B 2E6F6D E8F4F2
@@ -30,7 +30,7 @@ Every game alternates between two lively painting stages separated by a banana-c
 - **Stage 1 — Monkey vs. Tribesmen:** Travel along the rails around each rectangle collecting glowing cyan beads (**10 points** each) to paint the rail behind you. Fill a rectangle completely **solid blue** for a completion bonus (**100 points**, or **150** for corners). Avoid patrolling **tribesmen**, and clear every rectangle to reach the bonus stage!
 - **Stage 2 — Paint Roller vs. Teddy Bears:** Each unpainted rectangle shows its bonus value (**100–700 points**). The moment you pick up a bead on an unpainted rectangle, it highlights **bright yellow** — you must **finish painting that yellow rectangle** to fill it **solid red** and claim its bonus before starting another. You may still travel freely across already-painted rails and yellow borders to evade the teddy bears.
 - **Power Mode:** Fill all **four corner rectangles** on either stage to trigger Power Mode! Enemies flash white and red and reverse direction — chase them down before the timer runs out for doubling bonus streaks.
-- **Jump Charges:** Your `JUMP` indicator shows how many charges remain (`***`). Trigger a jump to turn briefly invulnerable and slip straight past a cornered enemy (refills to 3 each stage and after losing a life).
+- **Jump Charges:** Your `JUMP` indicator shows how many charges remain (`***`). Trigger a jump to leap clear over an enemy; nothing can catch you until you land, and you stay up a little longer if there is an enemy where you would come down (refills to 3 each stage and after losing a life).
 - **Bonus Stage — Catch the Bananas:** Drop down the 5-lane bamboo ladder (**Space**, **Return**, **Down**, or any face button). Your monkey crosses every horizontal rung he meets — reach the bananas for **1,000 bonus points**!
 
 ## Quick Tips
@@ -38,7 +38,7 @@ Every game alternates between two lively painting stages separated by a banana-c
 1. **Save one corner for last** so you can trigger Power Mode when enemies crowd close.
 2. **Plan Stage 2 routes carefully** — only start a 500–700 point rectangle when your path round all four sides is clear.
 3. **Trace the bonus ladder backwards** from the bananas up to spot the winning top lane before dropping.
-4. **Use Jumps defensively** to slip straight through a junction blocked by an enemy.
+4. **Use Jumps defensively** to leap over an enemy that blocks a junction.
 
 \pagebreak
 

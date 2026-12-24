@@ -5,7 +5,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")"
-VERSION="${1:-1.1}"
+VERSION="${1:-1.2}"
 NAME="CrazyPainter-v${VERSION}-macOS-arm64"
 BUILD_DIR="${CRAZY_PAINTER_BUILD_DIR:-$HOME/Developer/Builds/CrazyPainter}"
 DIST="$BUILD_DIR/dist"

@@ -280,6 +280,7 @@ public final class GameEngine: @unchecked Sendable {
         guard player.jumpCharges > 0, player.jumpTimer <= 0 else { return false }
         player.jumpCharges -= 1
         player.jumpTimer = PlayerState.jumpDuration
+        player.jumpExtension = 0
         pendingEvents.append(.jumpActivated)
         addPopup("JUMP!", at: board.worldPosition(of: player.rail), urgent: false)
         return true
@@ -288,7 +289,17 @@ public final class GameEngine: @unchecked Sendable {
     private func stepPlaying(dt: Double, input: PlayerInput) {
         // Update timers
         if player.jumpTimer > 0 {
-            player.jumpTimer = max(0, player.jumpTimer - dt)
+            // He stays up while there is still an enemy where he would come down
+            let landing = player.jumpTimer - dt < PlayerState.jumpFall && player.jumpTimer >= PlayerState.jumpFall
+            if landing, player.jumpExtension < PlayerState.maxJumpExtension, isOverEnemy() {
+                player.jumpTimer = PlayerState.jumpFall
+                player.jumpExtension += dt
+            } else {
+                player.jumpTimer = max(0, player.jumpTimer - dt)
+                if player.jumpTimer == 0 {
+                    player.spawnInvulnTimer = max(player.spawnInvulnTimer, PlayerState.landingGrace)
+                }
+            }
         }
         if player.spawnInvulnTimer > 0 {
             player.spawnInvulnTimer = max(0, player.spawnInvulnTimer - dt)
@@ -402,6 +413,27 @@ public final class GameEngine: @unchecked Sendable {
                     return
                 }
             }
+        }
+    }
+
+    /// Whether an enemy that could catch the player is where he would come down, now or by the time he lands.
+    private func isOverEnemy() -> Bool {
+        func ahead(_ p: GridPoint, _ way: Direction, _ speed: Double) -> GridPoint {
+            let d = speed * PlayerState.jumpFall
+            switch way {
+            case .left: return GridPoint(x: p.x - d, y: p.y)
+            case .right: return GridPoint(x: p.x + d, y: p.y)
+            case .up: return GridPoint(x: p.x, y: p.y + d)
+            case .down: return GridPoint(x: p.x, y: p.y - d)
+            }
+        }
+        let here = board.worldPosition(of: player.rail), reach = GameConfig.collisionRadius * 1.4
+        let landing = ahead(here, player.direction, player.isMoving ? GameConfig.playerSpeed(loop: loopNumber) : 0)
+        return enemies.contains { enemy in
+            guard enemy.mode == .chasing else { return false }
+            let there = board.worldPosition(of: enemy.rail)
+            let later = ahead(there, enemy.direction, GameConfig.enemySpeed(loop: loopNumber, stageKind: currentStageKind, mode: enemy.mode))
+            return here.distance(to: there) < reach || landing.distance(to: later) < reach
         }
     }
 

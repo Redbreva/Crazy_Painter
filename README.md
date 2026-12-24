@@ -1,6 +1,6 @@
 # Crazy Painter — Native macOS Clean-Room Remake
 
-A clean-room native macOS remake of the classic BBC Micro arcade game **Crazy Painter**, built with **Swift**, **SpriteKit**, **AVAudioEngine**, and **`BBCGameKit 1.1.0`** (`BBCController` + `BBCIconMask`).
+A clean-room native macOS remake of the classic BBC Micro arcade game **Crazy Painter**, built with **Swift**, **SpriteKit**, **AVAudioEngine**, and **`BBCGameKit 1.4.0`** (`BBCController` + `BBCIconMask`).
 
 > **Clean-Room Notice:** No copyrighted ROM binaries, graphics dumps, or audio samples are used. All game logic, classic pixel art sprites, procedural Hi-Res placeholders, and dual-mode stereo audio are 100% original implementations modeled from observed gameplay behaviour.
 
@@ -12,13 +12,19 @@ A clean-room native macOS remake of the classic BBC Micro arcade game **Crazy Pa
 
 - **Stage 1 (Monkey vs. Tribesmen):** Paint round every rectangle on the staggered grid by collecting the glowing beads on the rails while avoiding the patrolling tribesmen.
 - **Stage 2 (Paint Roller vs. Teddy Bears):** Each rectangle displays its bonus (`100`–`700` points). Starting a rectangle highlights it in yellow — finish it to fill it red and claim the bonus before starting another.
-- **Power Mode & Jumps:** Completing all **four corner squares** turns the enemies vulnerable so you can chase and catch them. Each life grants **3 Jump charges** for brief invulnerability.
+- **Power Mode & Jumps:** Completing all **four corner squares** turns the enemies vulnerable so you can chase and catch them. Each life grants **3 Jump charges**: a jump leaps clear over an enemy, and nothing can catch you until you land.
 - **Amidakuji Bonus Stage:** Between stages, drop down the 5-lane bamboo ladder to land on the bananas for **1,000 bonus points**.
 - **User Guide:** See [`CrazyPainter_UserGuide.pdf`](CrazyPainter_UserGuide.pdf) for the full illustrated player guide.
 
 ---
 
-## What's New in v1.1
+## What's New in v1.2
+
+- **The jump is a real jump**: the monkey now leaps clear over an enemy and lands on the other side. Nothing can catch him until he is down, and he stays up a little longer if there is an enemy beneath him.
+- **Matched music**: the Hi-Res and BBC Micro music now play at about the same loudness, so `F12` no longer makes a sudden jump in volume.
+- **A new title page**, like the other games in the series: the title, how to start and the best three scores, over a game that plays itself.
+
+## What Was New in v1.1
 
 - **The game starts in the BBC Micro picture the first time** you play, in place of Hi-Res. After that it starts in whichever you last chose with `F12`, as before; a choice you have already saved is kept.
 
@@ -39,7 +45,7 @@ The codebase separates deterministic simulation (`CrazyPainterCore`) from macOS 
 
 ```text
 Crazy Painter/
-├── Package.swift                      # BBCGameKit 1.1.0 (BBCController + BBCIconMask)
+├── Package.swift                      # BBCGameKit 1.4.0 (BBCController + BBCIconMask)
 ├── run_tests.sh                       # Builds & tests outside iCloud Drive
 ├── bundle_app.sh                      # Builds signed Crazy Painter.app bundle
 ├── package_release.sh                 # Packages .dmg, .zip, PDF guide, and SHA256SUMS
@@ -60,7 +66,7 @@ Crazy Painter/
 │   └── sprites/
 │       ├── classic/                   # 17 16x16 BBC MODE 2 RGBA PNG sprites
 │       └── hires/                     # 16 extracted Stage 1 Hi-Res PNGs (+ drop-in slots for roller/teddy/bananas)
-└── Tests/CrazyPainterCoreTests/       # 18 headless unit tests
+└── Tests/CrazyPainterCoreTests/       # 20 headless unit tests
 ```
 
 ---

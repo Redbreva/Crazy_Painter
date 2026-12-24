@@ -29,6 +29,13 @@ public struct SeededRNG: RandomNumberGenerator, Sendable {
 public struct PlayerState: Sendable {
     public static let maxJumpCharges = 3
     public static let jumpDuration: Double = 1.25
+    /// How long leaving the rail and coming back to it take, at each end of a jump.
+    public static let jumpRise: Double = 0.14
+    public static let jumpFall: Double = 0.20
+    /// The longest a jump is drawn out so as not to land on an enemy.
+    public static let maxJumpExtension: Double = 1.5
+    /// He is safe, and flashes, for a moment after landing in case an enemy has turned the corner beneath him.
+    public static let landingGrace: Double = 0.4
     public static let spawnInvulnDuration: Double = 1.4
 
     public var rail: RailPosition
@@ -36,11 +43,18 @@ public struct PlayerState: Sendable {
     public var bufferedInput: BufferedInput?
     public var jumpCharges: Int
     public var jumpTimer: Double
+    public var jumpExtension: Double = 0
     public var spawnInvulnTimer: Double
     public var animPhase: Double
     public var isMoving: Bool = false
 
     public var isJumping: Bool { jumpTimer > 0 }
+    /// How far off the rail a jump has taken him, from 0 to 1.
+    public var jumpHeight: Double {
+        guard jumpTimer > 0 else { return 0 }
+        let t = max(0, min(1, (PlayerState.jumpDuration - jumpTimer) / PlayerState.jumpRise, jumpTimer / PlayerState.jumpFall))
+        return t * (2 - t)
+    }
     public var isInvulnerable: Bool { jumpTimer > 0 || spawnInvulnTimer > 0 }
 
     public init(rail: RailPosition, direction: Direction, jumpCharges: Int = PlayerState.maxJumpCharges) {

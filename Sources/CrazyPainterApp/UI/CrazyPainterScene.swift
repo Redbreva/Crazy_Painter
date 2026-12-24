@@ -1,5 +1,6 @@
 import AppKit
 import BBCController
+import BBCFrame
 import CrazyPainterCore
 import SpriteKit
 
@@ -7,6 +8,23 @@ public enum InfoPage: Equatable {
     case highScores
     case controls
     case rules
+}
+
+/// Lets the shared title panels and block lettering draw into a SpriteKit node.
+private struct PageDrawer: BBCFrameDrawer {
+    let node: SKNode
+    var z: CGFloat = 1
+
+    func bbcRect(x: Float, y: Float, w: Float, h: Float, color c: BBCRGBA) {
+        let r = SKSpriteNode(color: NSColor(srgbRed: CGFloat(c.x), green: CGFloat(c.y), blue: CGFloat(c.z), alpha: CGFloat(c.w)),
+                             size: CGSize(width: CGFloat(w), height: CGFloat(h)))
+        r.anchorPoint = .zero
+        r.position = CGPoint(x: CGFloat(x), y: CGFloat(y))
+        r.zPosition = z
+        node.addChild(r)
+    }
+
+    func bbcCenteredText(_ text: String, x: Float, y: Float, size: Float, color: BBCRGBA) {}
 }
 
 /// SpriteKit scene implementing the 1024x832 BBC Frame (1024x768 game picture + 64pt function-key strip)
@@ -93,12 +111,55 @@ public final class CrazyPainterScene: SKScene {
 
     private let playerShadow = SKShapeNode(ellipseOf: CGSize(width: 30, height: 10))
     private let playerSprite = SKSpriteNode()
+    /// Where a jump is taking the player from the rail, eased as he turns a corner in mid-air.
+    private var jumpLeap: CGVector?
     private var enemyShadows: [SKShapeNode] = []
     private var enemySprites: [SKSpriteNode] = []
     private let popupLayer = SKNode()
     private let bonusLayer = SKNode()
 
     private var didSetupScene = false
+
+    /// A game that plays itself behind the title page. It has its own scores, so the player's are never touched.
+    private lazy var titleEngine: GameEngine = {
+        let g = GameEngine(highScoreStore: HighScoreStore(fileURL: nil), seed: 0x1983)
+        g.prepareSnapshotStage(stageKind: .stage1Monkey)
+        return g
+    }()
+    private var titleTurn = 0.0
+    private var titleDirection: Direction?
+    private var builtForTitle = false
+    /// Blurs the board a little behind the Hi-Res title page.
+    private let playfieldLens: SKEffectNode = {
+        let lens = SKEffectNode()
+        lens.filter = CIFilter(name: "CIGaussianBlur", parameters: [kCIInputRadiusKey: TitleBackdrop.blur])
+        lens.shouldEnableEffects = false
+        return lens
+    }()
+    private var showsTitleGame: Bool {
+        if case .title = engine.screen { return true }
+        return false
+    }
+    /// The game whose board is on show.
+    private var boardEngine: GameEngine { showsTitleGame ? titleEngine : engine }
+
+    private lazy var bbcTitleNode: SKNode = {
+        let node = SKNode()
+        var d = PageDrawer(node: node, z: 1)
+        let y = BBCTitle.yellow, m = BBCTitle.magenta, c = BBCTitle.cyan
+        TitlePanel.bbcTitle("CRAZY PAINTER", into: &d, cx: 512, cy: 626, width: 824, maxPixel: 12)
+        d.z = 2
+        BBCTitle.draw("CRAZY PAINTER", into: &d, cx: 512, cy: 626, width: 824, maxPixel: 12, rows: [y, y, y, m, m, c, c, c])
+        return node
+    }()
+    private lazy var hiResTitleNode: SKNode = {
+        let style = TitleLogo.Style(fade: [(0, CGColor(srgbRed: 1, green: 1, blue: 0.92, alpha: 1)), (0.38, CGColor(srgbRed: 1, green: 0.84, blue: 0.26, alpha: 1)), (0.62, CGColor(srgbRed: 1, green: 0.36, blue: 0.72, alpha: 1)), (1, CGColor(srgbRed: 0.42, green: 0.2, blue: 0.92, alpha: 1))], glow: CGColor(srgbRed: 1, green: 0.36, blue: 0.84, alpha: 1))
+        guard let image = TitleLogo.image("CRAZY PAINTER", width: 1400, height: 260, style: style) else { return SKNode() }
+        let node = SKSpriteNode(texture: SKTexture(cgImage: image), size: CGSize(width: 760, height: 760 * 260 / 1400))
+        node.position = CGPoint(x: 512, y: 626)
+        node.zPosition = 2
+        return node
+    }()
 
     public init(engine: GameEngine, soundEngine: SoundEngine, inputManager: InputManager) {
         self.engine = engine
@@ -132,8 +193,9 @@ public final class CrazyPainterScene: SKScene {
             setupStaticHUD()
 
             playfieldNode.position = Self.playfieldOrigin
-            playfieldNode.zPosition = 5
-            addChild(playfieldNode)
+            playfieldLens.zPosition = 5
+            playfieldLens.addChild(playfieldNode)
+            addChild(playfieldLens)
 
             vfxLayer.position = Self.playfieldOrigin
             vfxLayer.zPosition = 11
@@ -514,6 +576,7 @@ public final class CrazyPainterScene: SKScene {
                     self?.refreshFunctionStrip()
                 }
                 engine.step(dt: GameConfig.fixedDeltaTime, input: playerInput)
+                if showsTitleGame { stepTitleGame(dt: GameConfig.fixedDeltaTime) }
                 accumulator -= GameConfig.fixedDeltaTime
             }
         } else {
@@ -670,7 +733,9 @@ public final class CrazyPainterScene: SKScene {
         if hiResMode {
             backdropSprite.isHidden = false
             switch engine.screen {
-            case .title, .highScoreEntry:
+            case .title:
+                backdropSprite.texture = activePage == nil ? stage1BackdropTex : titleBackdropTex
+            case .highScoreEntry:
                 backdropSprite.texture = titleBackdropTex
             case .bonusStage:
                 backdropSprite.texture = bonusBackdropTex
@@ -689,12 +754,15 @@ public final class CrazyPainterScene: SKScene {
             return
         }
 
+        playfieldLens.shouldEnableEffects = false
         switch engine.screen {
         case .title:
-            playfieldNode.isHidden = true
+            playfieldNode.isHidden = false
             vfxLayer.isHidden = true
             bonusLayer.isHidden = true
+            renderBoardPlayfield()
             renderTitlePage()
+            playfieldLens.shouldEnableEffects = hiResMode
 
         case .stageIntro(let stageKind, let loop, _):
             playfieldNode.isHidden = false
@@ -745,13 +813,14 @@ public final class CrazyPainterScene: SKScene {
     // MARK: - Board Playfield Rendering
 
     private func rebuildBoardGeometryIfNeeded(force: Bool = false) {
-        let board = engine.board
-        if !force && builtBoardEdgeCount == board.edges.count && builtBoardCellCount == board.cells.count && builtForHiRes == hiResMode {
+        let board = boardEngine.board
+        if !force && builtBoardEdgeCount == board.edges.count && builtBoardCellCount == board.cells.count && builtForHiRes == hiResMode && builtForTitle == showsTitleGame {
             return
         }
         builtBoardEdgeCount = board.edges.count
         builtBoardCellCount = board.cells.count
         builtForHiRes = hiResMode
+        builtForTitle = showsTitleGame
 
         playfieldNode.removeAllChildren()
         boardFrameNode = nil
@@ -925,8 +994,8 @@ public final class CrazyPainterScene: SKScene {
 
     private func renderBoardPlayfield() {
         rebuildBoardGeometryIfNeeded()
-        let board = engine.board
-        let isStage2 = (engine.currentStageKind == .stage2Roller)
+        let board = boardEngine.board
+        let isStage2 = (boardEngine.currentStageKind == .stage2Roller)
 
         // Cells
         for (i, cell) in board.cells.enumerated() {
@@ -962,7 +1031,7 @@ public final class CrazyPainterScene: SKScene {
                 if isStage2 {
                     lbl.isHidden = false
                     lbl.text = "\(cell.stage2Points)"
-                    let isCommitted = engine.stageRules.committedCandidates.contains(cell.id)
+                    let isCommitted = boardEngine.stageRules.committedCandidates.contains(cell.id)
                     lbl.fontColor = isCommitted
                         ? BBCPalette.yellow
                         : (hiResMode ? NSColor(srgbRed: 0.86, green: 0.92, blue: 1.0, alpha: 0.88) : BBCPalette.white)
@@ -977,8 +1046,8 @@ public final class CrazyPainterScene: SKScene {
 
         // Stage 2 committed candidates
         commitmentHighlightNode.removeAllChildren()
-        if isStage2 && !engine.stageRules.committedCandidates.isEmpty {
-            for cid in engine.stageRules.committedCandidates {
+        if isStage2 && !boardEngine.stageRules.committedCandidates.isEmpty {
+            for cid in boardEngine.stageRules.committedCandidates {
                 let cell = board.cell(cid)
                 let boxRect = CGRect(
                     x: cell.bounds.x + 5,
@@ -997,7 +1066,7 @@ public final class CrazyPainterScene: SKScene {
         }
 
         // Rails & collectible beads
-        let committed = engine.stageRules.committedCandidates
+        let committed = boardEngine.stageRules.committedCandidates
         for (i, edge) in board.edges.enumerated() {
             let isCommittedEdge = isStage2 && !committed.isEmpty && !committed.isDisjoint(with: Set(edge.adjacentCells))
             if hiResMode {
@@ -1050,63 +1119,75 @@ public final class CrazyPainterScene: SKScene {
         }
 
         // Player sprite
-        let pPos = board.worldPosition(of: engine.player.rail)
-        playerSprite.position = CGPoint(x: pPos.x, y: pPos.y + (hiResMode ? 4 : 0))
+        let pPos = board.worldPosition(of: boardEngine.player.rail)
+        // A jump goes up over an enemy on a level rail, and out to the side of one on an upright rail,
+        // towards the middle of the board. The shadow stays on the rail.
+        let player = boardEngine.player
+        let upright = player.direction == .up || player.direction == .down
+        let leap = upright ? CGVector(dx: pPos.x < BoardGraph.worldWidth / 2 ? 40 : -40, dy: 8) : CGVector(dx: 0, dy: 46)
+        if player.jumpHeight == 0 || jumpLeap == nil {
+            jumpLeap = leap
+        } else if let was = jumpLeap {
+            jumpLeap = CGVector(dx: was.dx + (leap.dx - was.dx) * 0.2, dy: was.dy + (leap.dy - was.dy) * 0.2)
+        }
+        let height = CGFloat(player.jumpHeight), way = jumpLeap ?? leap
+        playerSprite.position = CGPoint(x: pPos.x + way.dx * height, y: pPos.y + (hiResMode ? 4 : 0) + way.dy * height)
+        playerShadow.setScale(1 - 0.3 * height)
         playerShadow.position = CGPoint(x: pPos.x, y: pPos.y - 16)
         playerShadow.isHidden = !hiResMode
 
-        let pFrame = Int(engine.player.animPhase) % 2
+        let pFrame = Int(boardEngine.player.animPhase) % 2
         if isStage2 {
             let tex: SKTexture
             if hiResMode {
-                tex = engine.player.isJumping ? hiResAtlas.rollerJump[pFrame] : hiResAtlas.rollerWalk[pFrame]
+                tex = boardEngine.player.isJumping ? hiResAtlas.rollerJump[pFrame] : hiResAtlas.rollerWalk[pFrame]
                 playerSprite.texture = tex
                 playerSprite.size = HiResSpriteAtlas.size(for: tex, targetHeight: 44)
             } else {
-                tex = engine.player.isJumping ? classicAtlas.rollerJump[pFrame] : classicAtlas.rollerWalk[pFrame]
+                tex = boardEngine.player.isJumping ? classicAtlas.rollerJump[pFrame] : classicAtlas.rollerWalk[pFrame]
                 playerSprite.texture = tex
                 playerSprite.size = CGSize(width: 32, height: 32)
             }
-            playerSprite.xScale = (engine.player.direction == .left) ? -1.0 : 1.0
+            playerSprite.xScale = (boardEngine.player.direction == .left) ? -1.0 : 1.0
         } else {
             playerSprite.xScale = 1.0
             let isPlayingActive: Bool
-            if case .playing = engine.screen { isPlayingActive = true } else { isPlayingActive = false }
+            if case .playing = boardEngine.screen { isPlayingActive = true } else { isPlayingActive = false }
             let tex: SKTexture
-            if !isPlayingActive || !engine.player.isMoving {
+            if !isPlayingActive || !boardEngine.player.isMoving {
                 let idleFrame = Int(blinkClock * 3) % 2
                 if hiResMode {
-                    tex = engine.player.isJumping ? hiResAtlas.monkeyJumpFront[idleFrame] : hiResAtlas.monkeyFront[idleFrame]
+                    tex = boardEngine.player.isJumping ? hiResAtlas.monkeyJumpFront[idleFrame] : hiResAtlas.monkeyFront[idleFrame]
                 } else {
-                    tex = engine.player.isJumping ? classicAtlas.monkeyJumpFront[idleFrame] : classicAtlas.monkeyFront[idleFrame]
+                    tex = boardEngine.player.isJumping ? classicAtlas.monkeyJumpFront[idleFrame] : classicAtlas.monkeyFront[idleFrame]
                 }
             } else {
-                switch engine.player.direction {
+                switch boardEngine.player.direction {
                 case .left:
                     tex = hiResMode
-                        ? (engine.player.isJumping ? hiResAtlas.monkeyJumpLeft[pFrame] : hiResAtlas.monkeyLeft[pFrame])
-                        : (engine.player.isJumping ? classicAtlas.monkeyJumpLeft[pFrame] : classicAtlas.monkeyLeft[pFrame])
+                        ? (boardEngine.player.isJumping ? hiResAtlas.monkeyJumpLeft[pFrame] : hiResAtlas.monkeyLeft[pFrame])
+                        : (boardEngine.player.isJumping ? classicAtlas.monkeyJumpLeft[pFrame] : classicAtlas.monkeyLeft[pFrame])
                 case .right:
                     tex = hiResMode
-                        ? (engine.player.isJumping ? hiResAtlas.monkeyJumpRight[pFrame] : hiResAtlas.monkeyRight[pFrame])
-                        : (engine.player.isJumping ? classicAtlas.monkeyJumpRight[pFrame] : classicAtlas.monkeyRight[pFrame])
+                        ? (boardEngine.player.isJumping ? hiResAtlas.monkeyJumpRight[pFrame] : hiResAtlas.monkeyRight[pFrame])
+                        : (boardEngine.player.isJumping ? classicAtlas.monkeyJumpRight[pFrame] : classicAtlas.monkeyRight[pFrame])
                 case .up, .down:
                     tex = hiResMode
-                        ? (engine.player.isJumping ? hiResAtlas.monkeyJumpClimb[pFrame] : hiResAtlas.monkeyClimb[pFrame])
-                        : (engine.player.isJumping ? classicAtlas.monkeyJumpClimb[pFrame] : classicAtlas.monkeyClimb[pFrame])
+                        ? (boardEngine.player.isJumping ? hiResAtlas.monkeyJumpClimb[pFrame] : hiResAtlas.monkeyClimb[pFrame])
+                        : (boardEngine.player.isJumping ? classicAtlas.monkeyJumpClimb[pFrame] : classicAtlas.monkeyClimb[pFrame])
                 }
             }
             playerSprite.texture = tex
             playerSprite.size = hiResMode ? HiResSpriteAtlas.size(for: tex, targetHeight: 48) : CGSize(width: 36, height: 36)
         }
-        if engine.player.spawnInvulnTimer > 0 && !engine.player.isJumping {
+        if boardEngine.player.spawnInvulnTimer > 0 && !boardEngine.player.isJumping {
             playerSprite.alpha = (Int(blinkClock * 14) % 2 == 0) ? 0.35 : 1.0
         } else {
             playerSprite.alpha = 1.0
         }
 
         // Enemy shadows & sprites
-        while enemySprites.count < engine.enemies.count {
+        while enemySprites.count < boardEngine.enemies.count {
             let sh = SKShapeNode(ellipseOf: CGSize(width: 28, height: 9))
             sh.fillColor = NSColor(white: 0.0, alpha: 0.42)
             sh.strokeColor = .clear
@@ -1122,12 +1203,12 @@ public final class CrazyPainterScene: SKScene {
         }
         for (i, sprite) in enemySprites.enumerated() {
             let shadow = enemyShadows[i]
-            if i >= engine.enemies.count {
+            if i >= boardEngine.enemies.count {
                 sprite.isHidden = true
                 shadow.isHidden = true
                 continue
             }
-            let enemy = engine.enemies[i]
+            let enemy = boardEngine.enemies[i]
             if case .respawning = enemy.mode {
                 sprite.isHidden = true
                 shadow.isHidden = true
@@ -1183,7 +1264,7 @@ public final class CrazyPainterScene: SKScene {
 
         // Floating popups
         popupLayer.removeAllChildren()
-        for pop in engine.popups {
+        for pop in boardEngine.popups {
             if hiResMode {
                 let sh = SKLabelNode(fontNamed: "Menlo-Bold")
                 sh.text = pop.text
@@ -1386,124 +1467,64 @@ public final class CrazyPainterScene: SKScene {
         }
     }
 
-    private func renderTitlePage() {
-        addPageBackdrop()
-
-        if hiResMode {
-            let shadow = SKLabelNode(fontNamed: "Menlo-Bold")
-            shadow.text = "CRAZY PAINTER"
-            shadow.fontSize = 64
-            shadow.fontColor = NSColor(white: 0.0, alpha: 0.65)
-            shadow.position = CGPoint(x: 515, y: 657)
-            shadow.zPosition = 1.8
-            pageLayer.addChild(shadow)
+    /// Moves the demo game behind the title page: the monkey wanders, and it starts again when it is caught.
+    private func stepTitleGame(dt: Double) {
+        titleTurn -= dt
+        if titleTurn <= 0 {
+            titleTurn = 0.7
+            titleDirection = [Direction.left, .right, .up, .down].randomElement()
         }
+        titleEngine.step(dt: dt, input: PlayerInput(heldDirection: titleDirection))
+        _ = titleEngine.drainEvents()
+        if case .playing = titleEngine.screen { return }
+        titleEngine.prepareSnapshotStage(stageKind: .stage1Monkey)
+    }
 
-        let title = SKLabelNode(fontNamed: "Menlo-Bold")
-        title.text = "CRAZY PAINTER"
-        title.fontSize = hiResMode ? 64 : 62
-        title.fontColor = hiResMode ? NSColor(srgbRed: 1.0, green: 0.86, blue: 0.30, alpha: 1.0) : BBCPalette.yellow
-        title.position = CGPoint(x: 512, y: 660)
-        title.zPosition = 2
+    /// What the title page last showed: its lettering is only drawn again when something on it changes.
+    private var titleShown = ""
+
+    private func renderTitlePage() {
+        let title = hiResMode ? hiResTitleNode : bbcTitleNode
+        let look = "\(hiResMode) \(Int(blinkClock * 2) % 2) " + engine.highScoreStore.entries.prefix(3).map { "\($0.initials) \($0.score)" }.joined()
+        if look == titleShown, title.parent === pageLayer { return }
+        titleShown = look
+        pageLayer.removeAllChildren()
+        var page = PageDrawer(node: pageLayer)
+        if hiResMode {
+            page.bbcRect(x: 0, y: 64, w: 1024, h: 704, color: BBCRGBA(0, 0, 0, TitleBackdrop.fade))
+        }
         pageLayer.addChild(title)
 
-        let sub = SKLabelNode(fontNamed: "Menlo-Bold")
-        sub.text = hiResMode ? "2027 HI-RES EDITION" : "1983 BBC MICRO MODE 2 EDITION"
-        sub.fontSize = 18
-        sub.fontColor = hiResMode ? NSColor(srgbRed: 0.44, green: 0.92, blue: 1.0, alpha: 1.0) : BBCPalette.cyan
-        sub.position = CGPoint(x: 512, y: 620)
-        sub.zPosition = 2
-        pageLayer.addChild(sub)
-
-        let frame = Int(blinkClock * 4) % 2
-        let cast: [(String, SKTexture, NSColor, CGFloat)]
-        if hiResMode {
-            cast = [
-                ("MONKEY", hiResAtlas.monkeyFront[frame], NSColor(srgbRed: 0.46, green: 0.94, blue: 0.56, alpha: 1.0), 236),
-                ("TRIBESMAN", hiResAtlas.tribesmanDown[frame], NSColor(srgbRed: 1.0, green: 0.46, blue: 0.42, alpha: 1.0), 420),
-                ("ROLLER", hiResAtlas.rollerWalk[frame], NSColor(srgbRed: 1.0, green: 0.86, blue: 0.30, alpha: 1.0), 604),
-                ("TEDDY", hiResAtlas.teddyWalk[frame], NSColor(srgbRed: 0.44, green: 0.92, blue: 1.0, alpha: 1.0), 788)
-            ]
-        } else {
-            cast = [
-                ("MONKEY", classicAtlas.monkeyFront[frame], BBCPalette.green, 236),
-                ("TRIBESMAN", classicAtlas.tribesmanDown[frame], BBCPalette.red, 420),
-                ("ROLLER", classicAtlas.rollerWalk[frame], BBCPalette.yellow, 604),
-                ("TEDDY", classicAtlas.teddyWalk[frame], BBCPalette.cyan, 788)
-            ]
+        let panel = TitlePanel.Style.standard(bbc: !hiResMode)
+        let label = hiResMode ? NSColor(srgbRed: 0.44, green: 0.92, blue: 1.0, alpha: 1.0) : BBCPalette.cyan
+        let yellow = hiResMode ? NSColor(srgbRed: 1.0, green: 0.86, blue: 0.30, alpha: 1.0) : BBCPalette.yellow
+        func text(_ s: String, x: CGFloat = 512, y: CGFloat, size: CGFloat, color: NSColor, align: SKLabelHorizontalAlignmentMode = .center, backed: Bool = true) {
+            let l = SKLabelNode(fontNamed: "Menlo-Bold")
+            l.text = s
+            l.fontSize = size
+            l.fontColor = color
+            l.horizontalAlignmentMode = align
+            l.position = CGPoint(x: x, y: y)
+            l.zPosition = 2
+            if backed { TitlePanel.line(into: &page, cx: Float(x), y: Float(y), width: Float(l.frame.width), size: Float(size), style: panel) }
+            pageLayer.addChild(l)
         }
 
-        for (name, tex, col, x) in cast {
-            if hiResMode {
-                let card = SKShapeNode(rectOf: CGSize(width: 146, height: 142), cornerRadius: 14)
-                card.fillColor = NSColor(srgbRed: 0.06, green: 0.09, blue: 0.16, alpha: 0.72)
-                card.strokeColor = col.withAlphaComponent(0.55)
-                card.lineWidth = 2
-                card.position = CGPoint(x: x, y: 508)
-                card.zPosition = 1.5
-                pageLayer.addChild(card)
-            }
-            let spr = SKSpriteNode(texture: tex)
-            spr.size = hiResMode ? HiResSpriteAtlas.size(for: tex, targetHeight: 82) : CGSize(width: 52, height: 52)
-            spr.position = CGPoint(x: x, y: hiResMode ? 520 : 532)
-            spr.zPosition = 2
-            pageLayer.addChild(spr)
+        text("PAINT THE GRID.  DODGE THE TRIBESMEN.", y: 530, size: 17, color: label)
+        let bright = Int(blinkClock * 2) % 2 == 0
+        text("PRESS SPACE OR F1 TO PLAY", y: 317, size: 22, color: bright ? yellow : yellow.blended(withFraction: 0.45, of: .black) ?? yellow)
 
-            let lbl = SKLabelNode(fontNamed: "Menlo-Bold")
-            lbl.text = name
-            lbl.fontSize = 14
-            lbl.fontColor = col
-            lbl.position = CGPoint(x: x, y: hiResMode ? 454 : 488)
-            lbl.zPosition = 2
-            pageLayer.addChild(lbl)
+        let top = engine.highScoreStore.entries.prefix(3), first: CGFloat = 240
+        if !top.isEmpty {
+            TitlePanel.rows(into: &page, cx: 512, first: Float(first), last: Float(first) - Float(top.count - 1) * 25, width: 340, style: panel)
         }
-
-        // Top 3 High Scores card
-        if hiResMode {
-            let hsCard = SKShapeNode(rectOf: CGSize(width: 470, height: 148), cornerRadius: 12)
-            hsCard.fillColor = NSColor(srgbRed: 0.04, green: 0.07, blue: 0.13, alpha: 0.74)
-            hsCard.strokeColor = NSColor(srgbRed: 0.92, green: 0.36, blue: 0.84, alpha: 0.55)
-            hsCard.lineWidth = 2
-            hsCard.position = CGPoint(x: 512, y: 344)
-            hsCard.zPosition = 1.5
-            pageLayer.addChild(hsCard)
+        for (i, entry) in top.enumerated() {
+            let y = first - CGFloat(i) * 25
+            text("\(i + 1).", x: 366, y: y, size: 18, color: label, align: .left, backed: false)
+            text("\(entry.initials)", x: 406, y: y, size: 18, color: BBCPalette.white, align: .left, backed: false)
+            text("\(entry.score)", x: 658, y: y, size: 18, color: BBCPalette.white, align: .right, backed: false)
         }
-
-        let hsHeader = SKLabelNode(fontNamed: "Menlo-Bold")
-        hsHeader.text = "TOP PAINTERS"
-        hsHeader.fontSize = 20
-        hsHeader.fontColor = hiResMode ? NSColor(srgbRed: 1.0, green: 0.44, blue: 0.90, alpha: 1.0) : BBCPalette.magenta
-        hsHeader.position = CGPoint(x: 512, y: 386)
-        hsHeader.zPosition = 2
-        pageLayer.addChild(hsHeader)
-
-        for (i, entry) in engine.highScoreStore.entries.prefix(3).enumerated() {
-            let row = SKLabelNode(fontNamed: "Menlo-Bold")
-            row.text = String(format: "%d.  %@   %06d   LOOP %d", i + 1, entry.initials, entry.score, entry.loop)
-            row.fontSize = 18
-            row.fontColor = i == 0 ? BBCPalette.yellow : BBCPalette.white
-            row.position = CGPoint(x: 512, y: 350 - CGFloat(i) * 28)
-            row.zPosition = 2
-            pageLayer.addChild(row)
-        }
-
-        if Int(blinkClock * 2.2) % 2 == 0 {
-            let prompt = SKLabelNode(fontNamed: "Menlo-Bold")
-            prompt.text = "PRESS SPACE, RETURN OR F1 TO PLAY"
-            prompt.fontSize = 24
-            prompt.fontColor = hiResMode ? NSColor(srgbRed: 0.46, green: 0.98, blue: 0.58, alpha: 1.0) : BBCPalette.green
-            prompt.position = CGPoint(x: 512, y: 204)
-            prompt.zPosition = 2
-            pageLayer.addChild(prompt)
-        }
-
-        let keysHint = SKLabelNode(fontNamed: "Menlo-Bold")
-        keysHint.text = "F5 SCORES  ·  F6 CONTROLS  ·  F7 RULES  ·  F8 INPUT  ·  F12 HI-RES"
-        keysHint.fontSize = 15
-        keysHint.fontColor = hiResMode ? NSColor(srgbRed: 0.44, green: 0.92, blue: 1.0, alpha: 1.0) : BBCPalette.cyan
-        keysHint.position = CGPoint(x: 512, y: 146)
-        keysHint.zPosition = 2
-        pageLayer.addChild(keysHint)
+        text("F5 HIGH SCORES   ·   F6 CONTROLS   ·   F7 RULES", y: 130, size: 13, color: BBCPalette.white)
     }
 
     private func renderInfoPage(_ page: InfoPage) {
@@ -1583,6 +1604,33 @@ public final class CrazyPainterScene: SKScene {
             lbl.position = CGPoint(x: 512, y: 582 - CGFloat(idx) * 34)
             lbl.zPosition = 2
             pageLayer.addChild(lbl)
+        }
+        if page == .rules { addCast() }
+    }
+
+    /// Everyone in the game, along the foot of the rules page.
+    private func addCast() {
+        let frame = Int(blinkClock * 4) % 2
+        let cast: [(String, SKTexture, NSColor)] = [
+            ("MONKEY", hiResMode ? hiResAtlas.monkeyFront[frame] : classicAtlas.monkeyFront[frame], BBCPalette.green),
+            ("TRIBESMAN", hiResMode ? hiResAtlas.tribesmanDown[frame] : classicAtlas.tribesmanDown[frame], BBCPalette.red),
+            ("ROLLER", hiResMode ? hiResAtlas.rollerWalk[frame] : classicAtlas.rollerWalk[frame], BBCPalette.yellow),
+            ("TEDDY", hiResMode ? hiResAtlas.teddyWalk[frame] : classicAtlas.teddyWalk[frame], BBCPalette.cyan),
+        ]
+        for (i, (name, texture, color)) in cast.enumerated() {
+            let x = 236 + CGFloat(i) * 184
+            let sprite = SKSpriteNode(texture: texture)
+            sprite.size = hiResMode ? HiResSpriteAtlas.size(for: texture, targetHeight: 48) : CGSize(width: 40, height: 40)
+            sprite.position = CGPoint(x: x, y: 188)
+            sprite.zPosition = 2
+            pageLayer.addChild(sprite)
+            let label = SKLabelNode(fontNamed: "Menlo-Bold")
+            label.text = name
+            label.fontSize = 14
+            label.fontColor = color
+            label.position = CGPoint(x: x, y: 142)
+            label.zPosition = 2
+            pageLayer.addChild(label)
         }
     }
 
