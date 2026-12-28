@@ -456,6 +456,28 @@ public final class CrazyPainterScene: SKScene {
         }
     }
 
+    /// The controller away from play. Picking it up to start chooses it, whatever F8 says.
+    private func handlePad(_ press: PadPress) {
+        switch engine.screen {
+        case .title:
+            guard press == .confirm || press == .start else { return }
+            inputManager.controllerSession.selectMode(.joystick)
+            inputManager.waitForPadRelease()
+            pressFunctionKey(1)
+        case .highScoreEntry:
+            switch press {
+            case .up: engine.moveHighScoreLetter(delta: 1)
+            case .down: engine.moveHighScoreLetter(delta: -1)
+            case .left, .back: engine.moveHighScoreCursor(delta: -1)
+            case .right: engine.moveHighScoreCursor(delta: 1)
+            case .confirm: engine.confirmHighScoreCharOrSubmit()
+            case .start: engine.submitHighScore()
+            }
+        default:
+            break
+        }
+    }
+
     public func handleMouseDown(at viewPoint: CGPoint) {
         let scenePoint = convertPoint(fromView: viewPoint)
         if let fKey = stripNode.hitTestKey(atScenePoint: scenePoint) {
@@ -561,6 +583,7 @@ public final class CrazyPainterScene: SKScene {
         if ctrlTick.shouldAutoPause {
             engine.setPaused(true)
         }
+        for press in inputManager.padPresses(dt: rawDt) { handlePad(press) }
         if inputManager.controllerSession.showLowBatteryBanner {
             lowBatteryLabel.text = "CONTROLLER BATTERY LOW: \(inputManager.controllerSession.lowBatteryToastPercent)%"
             lowBatteryBannerNode.isHidden = false

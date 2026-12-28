@@ -21,7 +21,12 @@ A clean-room remake of the classic BBC Micro arcade game **Crazy Painter**, writ
 
 ---
 
-## What's New in v1.2
+## What's New in v1.3
+
+- **Start with the controller**: `A` / `Cross` or `Menu` / `Options` starts a game from the title page and chooses the controller, whatever `F8` says. Before, only a key could start one.
+- **Enter your name with the controller**: up and down change the letter, `A` / `Cross` goes on to the next, `B` / `Circle` goes back and `Menu` / `Options` finishes.
+
+## What Was New in v1.2
 
 - **The jump is a real jump**: the monkey now leaps clear over an enemy and lands on the other side. Nothing can catch him until he is down, and he stays up a little longer if there is an enemy beneath him.
 - **Matched music**: the Hi-Res and BBC Micro music now play at about the same loudness, so `F12` no longer makes a sudden jump in volume.
@@ -82,7 +87,9 @@ Crazy Painter/
 | Move Left / Right | `Z` / `X` | `←` / `→` or `A` / `D` | D-Pad / Left Stick |
 | Move Up / Down | `*` / `?` (or `'` / `/`) | `↑` / `↓` or `W` / `S` | D-Pad / Left Stick |
 | Jump / Bonus Drop | `Shift` (tap) / `Return` | `Space` / `Return` | `A` / `B` / `X` / `Y` |
+| Start a game | `Return` | `Space` / `Return` / `F1` | `A` / `Menu` |
 | Pause / Resume | `F2` / `F1` | `F2` / `F1` / `Esc` | `Menu` |
+| Name for the high scores | — | Type it, `Return` to finish | Up / Down, `A` next, `B` back, `Menu` to finish |
 | Switch Hi-Res / BBC | `F12` | `F12` | — |
 
 ### BBC Function-Key Strip (`F1`–`F12`)

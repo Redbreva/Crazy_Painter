@@ -3,7 +3,7 @@ export default {
   // How far the monkey must go along the rail. The mouse only presses the buttons.
   stepRight: 40, stickRight: 40, mouse: false, stickAlone: true,
   hiRes: ['CrazyPainter.hiResMode', 'b:1'],  // the setting that keeps the Hi-Res picture
-  rumbles: false, padStarts: false,          // the controller only plays: a key starts the game, as on the Mac
+  rumbles: false,
   steady: 'webGame.game.test_set(2, 0)',     // a new game, when he can move
   keysSteady: true,
   saves: 'CrazyPainter',
@@ -28,6 +28,23 @@ export default {
     await tap('Space', ' ');
     await js('for (let i = 0; i < 1800 && webGame.game.test_state(10); i++) webGame.step(1/60)');
     check('leads to the next stage', !(await is(10)), JSON.stringify(await state()));
+    // The controller, from the title page to a name in the high scores, though F8 says KEYS.
+    await tap('F11', 'F11');
+    await js(`window.pad = { index: 0, connected: true, mapping: 'standard', id: 'Test', axes: [0,0,0,0], buttons: Array.from({ length: 17 }, () => ({ value: 0 })) };
+      navigator.getGamepads = () => [window.pad]`);
+    const hold = async (b, ms = 120) => { await js('pad.buttons[' + b + '].value = 1'); await sleep(ms); await js('pad.buttons[' + b + '].value = 0'); await sleep(120); };
+    await sleep(100); await hold(0, 2600);
+    check('A starts a game, and does not jump as well', (await state()).phase === 1 && (await is(12)) === 3, JSON.stringify(await state()) + ' jumps ' + (await is(12)));
+    await js(this.steady); await sleep(100); await hold(1);
+    check('its other buttons jump', (await is(12)) === 2);
+    await tap('F11', 'F11'); await hold(9);
+    check('Options starts a game, and does not pause it as well', (await state()).phase === 1 && (await state()).paused === 0);
+    await js(this.goodScore);
+    await js('window.testHold = true; for (let i = 0; i < 40000 && webGame.game.test_state(4) !== 2; i++) webGame.step(1/60); window.testHold = false');
+    await hold(12); await hold(0); await hold(13); await hold(0); await hold(1); await hold(0); await hold(0);
+    const names = await js("localStorage.getItem(document.body.dataset.game + './saves/CrazyPainter/highscores.json')");
+    check('and enters a name', (await state()).phase === 0 && /"B A"/.test(names), names);
+    await tap('F8', 'F8'); await js('navigator.getGamepads = () => []'); await sleep(100);
     await js(this.steady);
   },
   // Every frame of the forty minutes: wandering, every stage, the bonus ladder and the pages.

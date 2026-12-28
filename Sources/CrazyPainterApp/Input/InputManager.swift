@@ -5,6 +5,9 @@ import GameController
 
 public typealias ControlMode = BBCControlMode
 
+/// A press on the controller away from play: on the title, and for a name in the high scores.
+public enum PadPress { case confirm, start, back, up, down, left, right }
+
 /// Handles BBC Micro keyboard controls (Z/X/*/?, Shift/Return), Arrow/WASD/Space, F1-F12, and GameController input.
 public final class InputManager {
     public let controllerMonitor = BBCControllerMonitor()
@@ -25,6 +28,7 @@ public final class InputManager {
     private var prevGamepadJump: Bool = false
     private var prevGamepadPause: Bool = false
     private var prevGamepadDir: Direction?
+    private var padHeld: [PadPress: Double] = [:]
 
     public init() {
         self.controllerSession = BBCControllerSession(
@@ -128,6 +132,31 @@ public final class InputManager {
         }
 
         return PlayerInput(heldDirection: held, pressedDirection: pressed, jumpPressed: jump)
+    }
+
+    /// The controller's new presses, whatever F8 says. Up and down repeat while held.
+    public func padPresses(dt: Double) -> [PadPress] {
+        guard let pad = activeGamepad() else { padHeld.removeAll(); return [] }
+        let way = readGamepadDirection(pad)
+        let now: [(PadPress, Bool)] = [
+            (.confirm, pad.buttonA.isPressed), (.start, pad.buttonMenu.isPressed), (.back, pad.buttonB.isPressed),
+            (.up, way == .up), (.down, way == .down), (.left, way == .left), (.right, way == .right)
+        ]
+        var new: [PadPress] = []
+        for (press, on) in now {
+            guard on else { padHeld[press] = nil; continue }
+            guard var held = padHeld[press] else { new.append(press); padHeld[press] = 0; continue }
+            held += dt
+            if held >= 0.45, press == .up || press == .down { new.append(press); held -= 0.10 }
+            padHeld[press] = held
+        }
+        return new
+    }
+
+    /// The button that began the game has to be let go before it jumps or pauses.
+    public func waitForPadRelease() {
+        prevGamepadJump = true
+        prevGamepadPause = true
     }
 
     private func activeGamepad() -> GCExtendedGamepad? {

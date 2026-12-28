@@ -1,6 +1,6 @@
 ---
 title: Crazy Painter
-subtitle: macOS Native Edition — Version 1.2
+subtitle: macOS Native Edition — Version 1.3
 cover: ../01_title_hires.png
 cover_alt: Crazy Painter 2027 Hi-Res Title Screen
 palette: 1B3A4B 2E6F6D E8F4F2
@@ -63,11 +63,13 @@ The game runs in a fixed **4:3 picture** above a strip of twelve red BBC functio
 | F11 | **END GAME** — return to title screen |
 | F12 | **HI-RES** — switch between **2027 Hi-Res** and **1983 BBC Micro** |
 
+\pagebreak
+
 # Controls & Game Controllers
 
 Play with modern arrow keys, `WASD`, the classic BBC Micro key layout, or any DualSense / DualShock 4 / Xbox / MFi controller.
 
-- Use **F8** on the title or pause screen to switch between **KEYS** and **JOYSTICK**. If no controller is connected, `JOYSTICK` is skipped automatically and **F6 Controls** shows `(NO CONTROLLER)`.
+- Press **✕ / A** or **Menu / Options** on the title page to start with the controller: **F8** changes to **JOYSTICK** by itself. You can also use **F8** on the title or pause screen to switch between **KEYS** and **JOYSTICK**. If no controller is connected, `JOYSTICK` is skipped automatically and **F6 Controls** shows `(NO CONTROLLER)`.
 - When a controller is connected, **F6 Controls** and the **Pause** screen show its live battery percentage. A non-blocking low-battery banner appears when charge drops to **20% or below** while discharging and clears once charging.
 - If a controller disconnects mid-game, **Crazy Painter pauses automatically** so you never lose a life; reconnecting restores joystick control automatically.
 
@@ -76,7 +78,9 @@ Play with modern arrow keys, `WASD`, the classic BBC Micro key layout, or any Du
 | Move Left / Right | `←` / `→` or `A` / `D` | `Z` / `X` | D-Pad or Left Stick |
 | Move Up / Down | `↑` / `↓` or `W` / `S` | `*` / `?` (or `'` / `/`) | D-Pad or Left Stick |
 | Jump / Bonus Drop | `Space` or `Return` | `Shift` (tap) or `Return` | ✕ / A, ○ / B, □ / X, or △ / Y |
+| Start a Game | `Space`, `Return` or `F1` | `Return` | ✕ / A or Menu / Options |
 | Pause / Resume | `F2` / `F1` / `Esc` | `F2` / `F1` | Menu / Options |
+| Name for the High Scores | Type it, then `Return` | Type it, then `Return` | Up / Down change the letter, ✕ / A next, ○ / B back, Menu / Options to finish |
 | Switch Display Mode | `F12` | `F12` | — |
 
 # Display, Audio & Saves
