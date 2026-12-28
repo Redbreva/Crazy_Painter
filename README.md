@@ -1,6 +1,9 @@
-# Crazy Painter — Native macOS Clean-Room Remake
+# Crazy Painter (for macOS and the web) — A Clean-Room Remake
 
-A clean-room native macOS remake of the classic BBC Micro arcade game **Crazy Painter**, built with **Swift**, **SpriteKit**, **AVAudioEngine**, and **`BBCGameKit 1.4.0`** (`BBCController` + `BBCIconMask`).
+A clean-room remake of the classic BBC Micro arcade game **Crazy Painter**, written in **Swift**. There are two versions, made from the same source:
+
+- **macOS:** a native Mac app, ready to [download](https://github.com/Redbreva/Crazy_Painter/releases/latest). It is built with **SpriteKit**, **AVAudioEngine**, and **`BBCGameKit`** (`BBCController` + `BBCIconMask`).
+- **Web:** the same game in a browser, on a Mac, Windows or Linux computer. You build it yourself: see [Web/README.md](Web/README.md).
 
 > **Clean-Room Notice:** No copyrighted ROM binaries, graphics dumps, or audio samples are used. All game logic, classic pixel art sprites, procedural Hi-Res placeholders, and dual-mode stereo audio are 100% original implementations modeled from observed gameplay behaviour.
 
@@ -66,7 +69,8 @@ Crazy Painter/
 │   └── sprites/
 │       ├── classic/                   # 17 16x16 BBC MODE 2 RGBA PNG sprites
 │       └── hires/                     # 16 extracted Stage 1 Hi-Res PNGs (+ drop-in slots for roller/teddy/bananas)
-└── Tests/CrazyPainterCoreTests/       # 20 headless unit tests
+├── Tests/CrazyPainterCoreTests/       # 20 headless unit tests
+└── Web/                               # The web version
 ```
 
 ---
@@ -109,3 +113,7 @@ Builds default to `~/Developer/Builds/CrazyPainter/` to avoid iCloud Drive sync 
 # Rebuild the illustrated A4 PDF User Guide
 python3 "$HOME/Developer/BBCGameKit/Tools/build_guide.py" docs/guide
 ```
+
+### The web version
+
+`Web` builds the same game for a web browser, from the same source: see [Web/README.md](Web/README.md). It is not part of the Mac downloads, and the Mac app doesn't need it.
