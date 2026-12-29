@@ -1,6 +1,6 @@
 ---
 title: Crazy Painter
-subtitle: macOS Native Edition — Version 1.3
+subtitle: macOS Native Edition — Version 1.4
 cover: ../01_title_hires.png
 cover_alt: Crazy Painter 2027 Hi-Res Title Screen
 palette: 1B3A4B 2E6F6D E8F4F2
@@ -72,6 +72,7 @@ Play with modern arrow keys, `WASD`, the classic BBC Micro key layout, or any Du
 - Press **✕ / A** or **Menu / Options** on the title page to start with the controller: **F8** changes to **JOYSTICK** by itself. You can also use **F8** on the title or pause screen to switch between **KEYS** and **JOYSTICK**. If no controller is connected, `JOYSTICK` is skipped automatically and **F6 Controls** shows `(NO CONTROLLER)`.
 - When a controller is connected, **F6 Controls** and the **Pause** screen show its live battery percentage. A non-blocking low-battery banner appears when charge drops to **20% or below** while discharging and clears once charging.
 - If a controller disconnects mid-game, **Crazy Painter pauses automatically** so you never lose a life; reconnecting restores joystick control automatically.
+- With **F8** on **JOYSTICK**, the controller rumbles, if it can, when you fill a rectangle, start power mode, catch an enemy, clear a stage or lose a life.
 
 | Action | Modern Keyboard | BBC Micro Default | DualSense / Xbox (F8 JOYSTICK) |
 |---|---|---|---|

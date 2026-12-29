@@ -153,6 +153,26 @@ public final class InputManager {
         return new
     }
 
+    /// Rumbles for the strongest of what has just happened, while the controller is the one in use.
+    public func rumble(for events: [GameEvent]) {
+        guard !events.isEmpty, controllerSession.isJoystickActive else { return }
+        func play(_ strength: Float, _ sharpness: Float, _ seconds: Double) {
+            controllerMonitor.playRumble(impactIntensity: strength, impactSharpness: 0.8, continuousIntensity: strength * 0.8,
+                                         continuousSharpness: sharpness, duration: seconds, decayTail: true)
+        }
+        if events.contains(.lifeLost) {
+            play(1, 0.3, 0.6)
+        } else if events.contains(.stageCleared) {
+            play(0.7, 0.4, 0.5)
+        } else if events.contains(where: { if case .enemyCaptured = $0 { true } else { false } }) {
+            play(0.65, 0.6, 0.15)
+        } else if events.contains(.powerModeStarted) {
+            play(0.5, 0.3, 0.4)
+        } else if events.contains(where: { if case .cellFilled = $0 { true } else { false } }) {
+            play(0.35, 0.5, 0.1)
+        }
+    }
+
     /// The button that began the game has to be let go before it jumps or pauses.
     public func waitForPadRelease() {
         prevGamepadJump = true

@@ -21,7 +21,13 @@ A clean-room remake of the classic BBC Micro arcade game **Crazy Painter**, writ
 
 ---
 
-## What's New in v1.3
+## What's New in v1.4
+
+- **Controller rumble**, with `F8` on `JOYSTICK`: when you fill a rectangle, when power mode starts, when you catch an enemy, when you clear a stage and when you lose a life.
+
+The game plays exactly as before.
+
+## What Was New in v1.3
 
 - **Start with the controller**: `A` / `Cross` or `Menu` / `Options` starts a game from the title page and chooses the controller, whatever `F8` says. Before, only a key could start one.
 - **Enter your name with the controller**: up and down change the letter, `A` / `Cross` goes on to the next, `B` / `Circle` goes back and `Menu` / `Options` finishes.
@@ -91,6 +97,8 @@ Crazy Painter/
 | Pause / Resume | `F2` / `F1` | `F2` / `F1` / `Esc` | `Menu` |
 | Name for the high scores | — | Type it, `Return` to finish | Up / Down, `A` next, `B` back, `Menu` to finish |
 | Switch Hi-Res / BBC | `F12` | `F12` | — |
+
+The controller rumbles, if it can, when you fill a rectangle, when power mode starts, when you catch an enemy, when you clear a stage and when you lose a life. It does so only while `F8` is on `JOYSTICK`.
 
 ### BBC Function-Key Strip (`F1`–`F12`)
 

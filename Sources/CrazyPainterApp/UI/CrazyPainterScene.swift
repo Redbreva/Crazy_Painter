@@ -608,6 +608,7 @@ public final class CrazyPainterScene: SKScene {
 
         let events = engine.drainEvents()
         soundEngine.handleEvents(events)
+        inputManager.rumble(for: events)
         if hiResMode {
             spawnHiResVFX(for: events)
         }
